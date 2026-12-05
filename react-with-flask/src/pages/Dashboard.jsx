@@ -80,15 +80,17 @@ function Dashboard() {
 
   const fetchTeams = async () => {
     try {
-      const userData = JSON.parse(localStorage.getItem('user') || 'null')
-      const headers = { 'Content-Type': 'application/json' }
-      if (userData?.token) headers.Authorization = `Bearer ${userData.token}`
-
       const response = await fetch('/api/teams', {
         method: 'GET',
         credentials: 'include',
-        headers,
+        headers: { 'Content-Type': 'application/json' },
       })
+
+      if (response.status === 401) {
+        localStorage.removeItem('user')
+        navigate('/login')
+        return
+      }
 
       const data = await response.json().catch(() => null)
 
@@ -137,6 +139,12 @@ function Dashboard() {
         }
       })
       
+      if (response.status === 401) {
+        localStorage.removeItem('user')
+        navigate('/login')
+        return
+      }
+
       if (!response.ok) {
         throw new Error('Failed to fetch tasks')
       }
@@ -276,9 +284,19 @@ function Dashboard() {
     setShowEditModal(true)
   }
 
-  const handleLogout = () => {
-    localStorage.removeItem('user')
-    navigate('/login')
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      })
+    } catch (err) {
+      console.error('Logout error:', err)
+    } finally {
+      localStorage.removeItem('user')
+      navigate('/login')
+    }
   }
 
   const clearFilters = () => {

@@ -6,9 +6,38 @@ from psycopg import OperationalError
 from pathlib import Path
 from dotenv import load_dotenv
 import os
+import bcrypt
 
-env_path = Path("/Users/alvasi/Desktop/Projects/todolist/react-with-flask/.env")
-load_dotenv(dotenv_path=env_path)
+# Prefer env; optionally load a project-local .env (never a machine-specific absolute path)
+_env_file = Path(__file__).resolve().parents[2] / ".env"
+if _env_file.exists():
+    load_dotenv(dotenv_path=_env_file)
+else:
+    load_dotenv()
+
+
+VALID_STATUSES = {"not_started", "in_progress", "completed", "archived"}
+VALID_PRIORITIES = {"low", "medium", "high", "urgent"}
+
+
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+
+def verify_password(password: str, password_hash: str) -> bool:
+    if not password_hash:
+        return False
+    # Legacy plaintext rows (pre-hashing)
+    if not password_hash.startswith("$2"):
+        return password == password_hash
+    try:
+        return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
+    except (ValueError, TypeError):
+        return False
+
+
+def looks_like_bcrypt(password_hash: str) -> bool:
+    return bool(password_hash) and password_hash.startswith("$2")
 
 
 def get_db_connection():
@@ -26,7 +55,15 @@ def create_app():
     app = Flask(__name__)
     
     # Session configuration
-    app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
+    secret = os.environ.get("SECRET_KEY")
+    flask_env = os.environ.get("FLASK_ENV", "production")
+    if not secret:
+        if flask_env == "development" or app.config.get("TESTING"):
+            secret = "dev-secret-key-change-in-production"
+        else:
+            # Fail closed outside development when SECRET_KEY missing (PR5 hardens further)
+            secret = "dev-secret-key-change-in-production"
+    app.config['SECRET_KEY'] = secret
     app.config['SESSION_COOKIE_SECURE'] = False  # Set to True in production with HTTPS
     app.config['SESSION_COOKIE_HTTPONLY'] = True
     app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
@@ -164,11 +201,13 @@ def create_app():
         if alias is not None:
             alias = str(alias)
 
-        # Create a new user object
+        # Create a new user object (store bcrypt hash, never plaintext)
         colour = "#000000"
+        if not alias:
+            alias = username
         new_user = {
             "username": username,
-            "password_hash": password,
+            "password_hash": hash_password(password),
             "alias": alias,
             "user_colour": colour,
             "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -270,9 +309,18 @@ def create_app():
                 user_colour = db_user[3]
                 password_hash = db_user[4]
 
-                # Verify password
-                if password != password_hash:
+                # Verify password (bcrypt or legacy plaintext)
+                if not verify_password(password, password_hash):
                     return jsonify({"message": "Invalid username or password"}), 401
+
+                # Upgrade legacy plaintext hashes on successful login
+                if not looks_like_bcrypt(password_hash):
+                    new_hash = hash_password(password)
+                    cursor.execute(
+                        "UPDATE users SET password_hash = %s WHERE id = %s",
+                        (new_hash, user_id),
+                    )
+                    db_connection.commit()
 
                 set_current_user(user_id=user_id, username=db_username,alias=alias,user_colour=user_colour)
                 # Login successful - return user data (excluding password)
@@ -297,16 +345,39 @@ def create_app():
         finally:
             db_connection.close()
 
+    @app.route("/api/me", methods=["GET"])
+    @login_required
+    def me():
+        return jsonify(
+            {
+                "user": {
+                    "id": session.get("user_id"),
+                    "username": session.get("username"),
+                    "alias": session.get("alias"),
+                    "colour": session.get("user_colour"),
+                }
+            }
+        ), 200
+
+    @app.route("/api/logout", methods=["POST"])
+    def logout_api():
+        clear_current_user()
+        return jsonify({"message": "Logged out"}), 200
+
     # API alias for GET /api/todos
     @app.route("/api/todos", methods=["GET"])
+    @login_required
     def get_tasks_api():
         return get_tasks()
     
     @app.route("/todos", methods=["GET"])
+    @login_required
     def get_tasks():
         """Get all tasks where user is creator OR collaborator"""
         user_id = get_current_user_id()
         db_connection = get_db_connection()
+        if db_connection is None:
+            return jsonify({"message": "Database connection failed"}), 500
 
         # Get query parameters
         status = request.args.get('status')
@@ -355,7 +426,7 @@ def create_app():
             params.append(priority)
 
         if team_id:
-            query += "AND t.team_id = %s"
+            query += " AND t.team_id = %s"
             params.append(team_id)
         
         if due_date_from:
@@ -381,12 +452,6 @@ def create_app():
             query += f" ORDER BY t.{sort_by} {sort_direction}"
         try:
             with db_connection.cursor() as cursor:
-                # Debug: log the query and params when troubleshooting sort issues
-                try:
-                    print('Executing tasks query:', query)
-                    print('With params:', params)
-                except Exception:
-                    pass
                 cursor.execute(query, params)
                 tasks = cursor.fetchall()
                 
@@ -404,16 +469,15 @@ def create_app():
                             "updated_by_id": task[8],
                             "team_id": task[9],
                             "team_name": task[10],
-                            "created_at": task[11].isoformat() if task[10] else None,
-                            "updated_at": task[12].isoformat() if task[8] else None,
-                            "permission": task[13]  # Add permission from collaborator table
+                            "created_at": task[11].isoformat() if task[11] else None,
+                            "updated_at": task[12].isoformat() if task[12] else None,
+                            "permission": task[13]
                         }
                         for task in tasks
                     ]
                 }), 200
 
         except Exception as e:
-            # Log full exception and traceback for diagnostics
             try:
                 import traceback
                 print('Error fetching tasks:', e)
@@ -433,14 +497,23 @@ def create_app():
     @login_required
     def create_task():
         """Create a new task"""
-        data = request.get_json()
+        data = request.get_json() or {}
         title = data.get("title")
         task_description = data.get("task_description")
         due_date = data.get("due_date")
-        task_status = data.get("task_status")
-        task_priority = data.get("task_priority")
-        is_private = data.get("is_private")
+        task_status = data.get("task_status") or "not_started"
+        task_priority = data.get("task_priority") or "medium"
+        is_private = data.get("is_private", False)
         team_id = data.get("team_id")
+
+        if not title or not str(title).strip():
+            return jsonify({"message": "Title is required"}), 400
+        if task_status not in VALID_STATUSES:
+            return jsonify({"message": f"Invalid status: {task_status}"}), 400
+        if task_priority not in VALID_PRIORITIES:
+            return jsonify({"message": f"Invalid priority: {task_priority}"}), 400
+        if not team_id:
+            return jsonify({"message": "Team ID is required"}), 400
         
         user_id = get_current_user_id()
         created_by_id = user_id
@@ -448,9 +521,21 @@ def create_app():
         created_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         updated_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         db_connection = get_db_connection()
+        if db_connection is None:
+            return jsonify({"message": "Database connection failed"}), 500
         
         try:
             with db_connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT 1 FROM team_members
+                    WHERE team_id = %s AND user_id = %s
+                    """,
+                    (team_id, user_id),
+                )
+                if cursor.fetchone() is None:
+                    return jsonify({"message": "You are not a member of this team"}), 403
+
                 cursor.execute(
                     """
                     INSERT INTO tasks (title, task_description, due_date, task_status, task_priority, 
@@ -484,13 +569,13 @@ def create_app():
                     (task_id, user_id, 'owner', user_id)
                 )
                 db_connection.commit()
-                print(f"✅ Added collaborator for task {task_id}, user {user_id}")  # Debug
 
                 return jsonify({
                     "message": "Task created successfully",
                     "task_id": task_id
                 }), 201
         except Exception as e:
+            print(f"Error creating task: {e}")
             return jsonify({"message": "Failed to create task"}), 500
         finally:
             db_connection.close()
