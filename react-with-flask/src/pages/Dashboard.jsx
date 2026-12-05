@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import '../assets/Dashboard.css'
 import DashboardHeader from '../pages/components/DashboardHeader'
 import TaskCard from '../pages/components/TaskCard'
@@ -10,6 +10,7 @@ import SortModal from '../pages/components/SortModal'
 import ActiveFilters from '../pages/components/ActiveFilters'
 import ActiveSort from '../pages/components/ActiveSort'
 import Banner from '../pages/components/Banner'
+import Modal from '../pages/components/Modal'
 import { useAuth } from '../auth/AuthProvider'
 import { useTasks } from '../hooks/useTasks'
 import { apiJson } from '../api/client'
@@ -22,9 +23,41 @@ const emptyFilters = {
   due_date_to: '',
 }
 
+function filtersFromSearch(searchParams) {
+  return {
+    ...emptyFilters,
+    status: searchParams.get('status') || '',
+    priority: searchParams.get('priority') || '',
+    due_date_from: searchParams.get('due_date_from') || '',
+    due_date_to: searchParams.get('due_date_to') || '',
+  }
+}
+
+function sortFromSearch(searchParams) {
+  return {
+    sort_by: searchParams.get('sort_by') || 'created_at',
+    sort_order: searchParams.get('sort_order') || 'desc',
+  }
+}
+
+function writeSearchParams(setSearchParams, filters, sort) {
+  const next = new URLSearchParams()
+  if (filters.status) next.set('status', filters.status)
+  if (filters.priority) next.set('priority', filters.priority)
+  if (filters.due_date_from) next.set('due_date_from', filters.due_date_from)
+  if (filters.due_date_to) next.set('due_date_to', filters.due_date_to)
+  const defaultSort = sort.sort_by === 'created_at' && sort.sort_order === 'desc'
+  if (!defaultSort) {
+    if (sort.sort_by) next.set('sort_by', sort.sort_by)
+    if (sort.sort_order) next.set('sort_order', sort.sort_order)
+  }
+  setSearchParams(next, { replace: true })
+}
+
 function Dashboard() {
   const { user, logout } = useAuth()
   const { tasks, loading, error, fetchTasks } = useTasks()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [banner, setBanner] = useState(null)
 
   const [showAddModal, setShowAddModal] = useState(false)
@@ -49,17 +82,10 @@ function Dashboard() {
     task_priority: 'medium',
   })
 
-  const [filters, setFilters] = useState({ ...emptyFilters })
-  const [draftFilters, setDraftFilters] = useState({ ...emptyFilters })
-
-  const [sort, setSort] = useState({
-    sort_by: 'created_at',
-    sort_order: 'desc',
-  })
-  const [draftSort, setDraftSort] = useState({
-    sort_by: 'created_at',
-    sort_order: 'desc',
-  })
+  const [filters, setFilters] = useState(() => filtersFromSearch(searchParams))
+  const [draftFilters, setDraftFilters] = useState(() => filtersFromSearch(searchParams))
+  const [sort, setSort] = useState(() => sortFromSearch(searchParams))
+  const [draftSort, setDraftSort] = useState(() => sortFromSearch(searchParams))
 
   const navigate = useNavigate()
 
@@ -93,6 +119,16 @@ function Dashboard() {
     if (!user) return
     reloadTasks()
   }, [user, filters, sort])
+
+  const commitFilters = (nextFilters) => {
+    setFilters(nextFilters)
+    writeSearchParams(setSearchParams, nextFilters, sort)
+  }
+
+  const commitSort = (nextSort) => {
+    setSort(nextSort)
+    writeSearchParams(setSearchParams, filters, nextSort)
+  }
 
   const handleAddTask = async (e) => {
     e.preventDefault()
@@ -197,8 +233,9 @@ function Dashboard() {
   }
 
   const clearFilters = () => {
-    setFilters({ ...emptyFilters })
-    setDraftFilters({ ...emptyFilters })
+    const cleared = { ...emptyFilters }
+    setDraftFilters(cleared)
+    commitFilters(cleared)
   }
 
   const openFilterModal = () => {
@@ -236,7 +273,7 @@ function Dashboard() {
       <ActiveSort
         sort={sort}
         onClearSort={() =>
-          setSort({ sort_by: 'created_at', sort_order: 'desc' })
+          commitSort({ sort_by: 'created_at', sort_order: 'desc' })
         }
       />
 
@@ -302,30 +339,29 @@ function Dashboard() {
         show={showFilterModal}
         onClose={() => setShowFilterModal(false)}
         filters={filters}
-        setFilters={setFilters}
+        setFilters={commitFilters}
         draftFilters={draftFilters}
         setDraftFilters={setDraftFilters}
       />
 
       <SortModal
         show={showSortModal}
-        onClose={() => {
-          setSort({ ...draftSort })
-          setShowSortModal(false)
-        }}
+        onClose={() => setShowSortModal(false)}
         sort={draftSort}
         setSort={setDraftSort}
+        onApply={() => {
+          commitSort({ ...draftSort })
+          setShowSortModal(false)
+        }}
       />
 
-      {showDeleteConfirm && (
-        <div className="modal-overlay" onClick={() => setShowDeleteConfirm(null)}>
-          <div
-            className="modal-content"
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2>Delete this task?</h2>
+      <Modal
+        show={Boolean(showDeleteConfirm)}
+        onClose={() => setShowDeleteConfirm(null)}
+        title="Delete this task?"
+      >
+        {showDeleteConfirm ? (
+          <>
             <p>Remove “{showDeleteConfirm.title}”?</p>
             <div className="modal-buttons">
               <button type="button" onClick={() => setShowDeleteConfirm(null)}>
@@ -335,9 +371,9 @@ function Dashboard() {
                 Delete
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        ) : null}
+      </Modal>
     </div>
   )
 }
