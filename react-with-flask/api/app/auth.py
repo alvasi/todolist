@@ -80,10 +80,10 @@ def _register_impl():
     if not username or not password:
         return jsonify({"message": "Username and password are required"}), 400
 
-    username = str(username)
+    username = str(username).strip()
     password = str(password)
     if alias is not None:
-        alias = str(alias)
+        alias = str(alias).strip()
 
     colour = "#000000"
     if not alias:

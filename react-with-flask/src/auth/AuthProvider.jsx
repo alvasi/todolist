@@ -19,12 +19,9 @@ export function AuthProvider({ children }) {
       localStorage.removeItem('user')
       return null
     } catch {
-      const cached = localStorage.getItem('user')
-      if (cached) {
-        setUser(JSON.parse(cached))
-        return JSON.parse(cached)
-      }
+      // Fail closed: do not trust a stale localStorage shell without /api/me
       setUser(null)
+      localStorage.removeItem('user')
       return null
     } finally {
       setLoading(false)
