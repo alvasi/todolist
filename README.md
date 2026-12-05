@@ -101,7 +101,7 @@ Recorded walkthrough (register → empty state → create/edit → filter Apply 
 
 ## Design notes
 
-- Visual system currently follows the approved Listline-mobile mockups (lime CTAs, off-white ground); a later revamp is expected.
+- Visual system follows the approved Listline-mobile mockups (brand mark, lime CTAs, pill filters, bottom nav, title-first cards). See PR visual revamp for the layout pass.
 - Challenger review: `/cursor/stores/self/docs/plan-vs-implementation-challenger.md` (Project store).
 - Ops scratch notes: `react-with-flask/OPS_NOTES.md`.
 
