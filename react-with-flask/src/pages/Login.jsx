@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import eyeOff from "../assets/eyeOff.svg"
 import eye from '../assets/eye.svg'
 import '../assets/Auth.css'
+import { useAuth } from '../auth/AuthProvider'
 
 function Login() {
     const [username, setUsername] = useState('')
@@ -13,6 +14,7 @@ function Login() {
     const [messageType, setMessageType] = useState('')
     const [isLoading, setIsLoading] = useState(false)
     const navigate = useNavigate()
+    const { login } = useAuth()
 
     const handleToggle = () => {
         if (type === 'password') {
@@ -38,25 +40,12 @@ function Login() {
 
             setMessageType('')
 
-            const response = await fetch('/api/login', {
-                method: 'POST',
-                credentials: 'include',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    username: trimmedUsername,
-                    password,
-                }),
-            })
-
-            const data = await response.json()
+            const { response, data } = await login(trimmedUsername, password)
 
             if (response.ok) {
-                localStorage.setItem('user', JSON.stringify(data.user))
                 navigate('/dashboard')
             } else {
-                setMessage(data.message || 'Login failed')
+                setMessage(data?.message || 'Login failed')
                 setMessageType('error')
             }
         } catch (error) {

@@ -20,7 +20,7 @@ def client():
 @pytest.fixture
 def mock_db_connection():
     """Fixture to mock database connection"""
-    with patch("app.api.get_db_connection") as mock_db:
+    with patch("app.db.get_db_connection") as mock_db:
         yield mock_db
 
 

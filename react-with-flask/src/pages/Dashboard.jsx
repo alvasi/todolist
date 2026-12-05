@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import '../assets/Dashboard.css'
 import DashboardHeader from '../pages/components/DashboardHeader'
@@ -10,6 +10,9 @@ import SortModal from '../pages/components/SortModal'
 import ActiveFilters from '../pages/components/ActiveFilters'
 import ActiveSort from '../pages/components/ActiveSort'
 import Banner from '../pages/components/Banner'
+import { useAuth } from '../auth/AuthProvider'
+import { useTasks } from '../hooks/useTasks'
+import { apiJson } from '../api/client'
 
 const emptyFilters = {
   status: '',
@@ -20,10 +23,8 @@ const emptyFilters = {
 }
 
 function Dashboard() {
-  const [user, setUser] = useState(null)
-  const [tasks, setTasks] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const { user, logout } = useAuth()
+  const { tasks, loading, error, fetchTasks } = useTasks()
   const [banner, setBanner] = useState(null)
 
   const [showAddModal, setShowAddModal] = useState(false)
@@ -69,84 +70,45 @@ function Dashboard() {
       filters.due_date_to
   )
 
-  useEffect(() => {
-    const userData = localStorage.getItem('user')
-    if (!userData) {
-      navigate('/login')
-      return
-    }
-    setUser(JSON.parse(userData))
-    fetchTasks()
-  }, [filters, sort])
-
   const showMessage = (message, type = 'info') => {
     setBanner({ message, type })
   }
 
-  const fetchTasks = async () => {
-    setLoading(true)
-    setError(null)
+  const handleUnauthorized = async () => {
+    await logout()
+    navigate('/login')
+  }
 
+  const reloadTasks = async () => {
     try {
-      const params = new URLSearchParams()
-      if (filters.status) params.append('status', filters.status)
-      if (filters.priority) params.append('priority', filters.priority)
-      if (filters.due_date_from) params.append('due_date_from', filters.due_date_from)
-      if (filters.due_date_to) params.append('due_date_to', filters.due_date_to)
-      params.append('sort_by', sort.sort_by)
-      params.append('sort_order', sort.sort_order)
-
-      const queryString = params.toString()
-      const url = queryString ? `/api/todos?${queryString}` : '/api/todos'
-
-      const response = await fetch(url, {
-        method: 'GET',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      })
-
-      if (response.status === 401) {
-        localStorage.removeItem('user')
-        navigate('/login')
-        return
-      }
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch tasks')
-      }
-
-      const data = await response.json()
-      setTasks(data.tasks || [])
+      await fetchTasks(filters, sort)
     } catch (err) {
-      console.error('Error fetching tasks:', err)
-      setError('Failed to load tasks. Please try again.')
-    } finally {
-      setLoading(false)
+      if (String(err.message || '').includes('Authentication')) {
+        await handleUnauthorized()
+      }
     }
   }
+
+  useEffect(() => {
+    if (!user) return
+    reloadTasks()
+  }, [user, filters, sort])
 
   const handleAddTask = async (e) => {
     e.preventDefault()
     try {
-      const response = await fetch('/api/todos', {
+      const { response, data } = await apiJson('/api/todos', {
         method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newTask),
       })
-
       if (response.status === 401) {
-        localStorage.removeItem('user')
-        navigate('/login')
+        await handleUnauthorized()
         return
       }
-
       if (!response.ok) {
-        const data = await response.json().catch(() => ({}))
-        showMessage(data.message || 'Failed to create task', 'error')
+        showMessage(data?.message || 'Failed to create task', 'error')
         return
       }
-
       setNewTask({
         title: '',
         task_description: '',
@@ -156,7 +118,7 @@ function Dashboard() {
       })
       setShowAddModal(false)
       showMessage('Task created', 'success')
-      fetchTasks()
+      reloadTasks()
     } catch (err) {
       console.error('Error creating task:', err)
       showMessage('Failed to create task. Please try again.', 'error')
@@ -166,30 +128,22 @@ function Dashboard() {
   const handleEditTask = async (e) => {
     e.preventDefault()
     try {
-      const response = await fetch(`/api/todos/${editingTask.id}`, {
+      const { response, data } = await apiJson(`/api/todos/${editingTask.id}`, {
         method: 'PATCH',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editFormData),
       })
-
-      const data = await response.json().catch(() => ({}))
-
       if (response.status === 401) {
-        localStorage.removeItem('user')
-        navigate('/login')
+        await handleUnauthorized()
         return
       }
-
       if (!response.ok) {
-        showMessage(data.message || 'Failed to update task', 'error')
+        showMessage(data?.message || 'Failed to update task', 'error')
         return
       }
-
       setShowEditModal(false)
       setEditingTask(null)
       showMessage('Task updated', 'success')
-      fetchTasks()
+      reloadTasks()
     } catch (err) {
       console.error('Error updating task:', err)
       showMessage('Failed to update task. Please try again.', 'error')
@@ -200,23 +154,19 @@ function Dashboard() {
     if (!showDeleteConfirm) return
     const { id } = showDeleteConfirm
     try {
-      const response = await fetch(`/api/todos/${id}`, {
+      const { response, data } = await apiJson(`/api/todos/${id}`, {
         method: 'DELETE',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
       })
-      const data = await response.json().catch(() => ({}))
       if (response.status === 401) {
-        localStorage.removeItem('user')
-        navigate('/login')
+        await handleUnauthorized()
         return
       }
       if (!response.ok) {
-        showMessage(data.message || 'Failed to delete task', 'error')
+        showMessage(data?.message || 'Failed to delete task', 'error')
         return
       }
       showMessage('Task deleted', 'success')
-      fetchTasks()
+      reloadTasks()
     } catch (err) {
       console.error('Error deleting task:', err)
       showMessage('Failed to delete task. Please try again.', 'error')
@@ -242,18 +192,8 @@ function Dashboard() {
   }
 
   const handleLogout = async () => {
-    try {
-      await fetch('/api/logout', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      })
-    } catch (err) {
-      console.error('Logout error:', err)
-    } finally {
-      localStorage.removeItem('user')
-      navigate('/login')
-    }
+    await logout()
+    navigate('/login')
   }
 
   const clearFilters = () => {
@@ -283,7 +223,7 @@ function Dashboard() {
         onFilter={openFilterModal}
         onSort={openSortModal}
         onLogout={handleLogout}
-        onRefresh={fetchTasks}
+        onRefresh={reloadTasks}
       />
 
       <Banner
@@ -306,7 +246,7 @@ function Dashboard() {
         ) : error ? (
           <div className="error">
             {error}{' '}
-            <button type="button" onClick={fetchTasks}>
+            <button type="button" onClick={reloadTasks}>
               Retry
             </button>
           </div>

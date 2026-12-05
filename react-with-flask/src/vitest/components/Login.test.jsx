@@ -17,6 +17,29 @@ vi.mock('react-router-dom', async () => {
     }
 })
 
+vi.mock('../../auth/AuthProvider', () => ({
+    AuthProvider: ({ children }) => children,
+    useAuth: () => ({
+        user: null,
+        loading: false,
+        login: async (username, password) => {
+            const response = await fetch('/api/login', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password }),
+            })
+            const data = await response.json()
+            if (response.ok && data?.user) {
+                localStorage.setItem('user', JSON.stringify(data.user))
+            }
+            return { response, data }
+        },
+        logout: vi.fn(),
+        refresh: vi.fn(),
+    }),
+}))
+
 // Mock fetch globally
 const mockFetch = vi.fn()
 globalThis.fetch = mockFetch

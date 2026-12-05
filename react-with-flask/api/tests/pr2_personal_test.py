@@ -25,7 +25,7 @@ def _mock_db(mock_db_connection, fetchone_side_effect=None, fetchone=None):
 
 
 class TestPersonalTeam:
-    @patch("app.api.get_db_connection")
+    @patch("app.db.get_db_connection")
     def test_register_sets_personal_team_id(self, mock_db):
         client = _client()
         cursor = _mock_db(
@@ -47,7 +47,7 @@ class TestPersonalTeam:
                 updated = True
         assert updated
 
-    @patch("app.api.get_db_connection")
+    @patch("app.db.get_db_connection")
     def test_create_without_team_id_uses_personal_team(self, mock_db):
         client = _client()
         with client.session_transaction() as sess:
