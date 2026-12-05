@@ -54,9 +54,9 @@ describe('Register Component', () => {
             expect(
                 screen.getByRole('heading', { name: 'Register' })
             ).toBeInTheDocument()
-            expect(screen.getByPlaceholderText(/Username/i)).toBeInTheDocument()
-            expect(screen.getByPlaceholderText(/Password/i)).toBeInTheDocument()
-            expect(screen.getByPlaceholderText(/Alias/i)).toBeInTheDocument()
+            expect(screen.getByLabelText(/^Username$/i)).toBeInTheDocument()
+            expect(screen.getByLabelText(/^Password$/i)).toBeInTheDocument()
+            expect(screen.getByLabelText(/Display name/i)).toBeInTheDocument()
             expect(
                 screen.getByRole('button', { name: 'Register' })
             ).toBeInTheDocument()
@@ -83,8 +83,8 @@ describe('Register Component', () => {
 
             renderRegister()
 
-            const usernameInput = screen.getByPlaceholderText(/Username/i)
-            const passwordInput = screen.getByPlaceholderText(/Password/i)
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', {
                 name: 'Register',
             })
@@ -103,7 +103,7 @@ describe('Register Component', () => {
         it('should update username input value', async () => {
             renderRegister()
 
-            const usernameInput = screen.getByPlaceholderText(/Username/i)
+            const usernameInput = screen.getByLabelText(/^Username$/i)
             await userEvent.type(usernameInput, 'testuser')
 
             expect(usernameInput).toHaveValue('testuser')
@@ -112,7 +112,7 @@ describe('Register Component', () => {
         it('should update password input value', async () => {
             renderRegister()
 
-            const passwordInput = screen.getByPlaceholderText(/Password/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             await userEvent.type(passwordInput, 'password123')
 
             expect(passwordInput).toHaveValue('password123')
@@ -121,7 +121,7 @@ describe('Register Component', () => {
         it('should update alias input value', async () => {
             renderRegister()
 
-            const aliasInput = screen.getByPlaceholderText(/Alias/i)
+            const aliasInput = screen.getByLabelText(/Display name/i)
             await userEvent.type(aliasInput, 'Test Alias')
 
             expect(aliasInput).toHaveValue('Test Alias')
@@ -138,9 +138,9 @@ describe('Register Component', () => {
 
             renderRegister()
 
-            const usernameInput = screen.getByPlaceholderText(/Username */i)
-            const passwordInput = screen.getByPlaceholderText(/Password */i)
-            const aliasInput = screen.getByPlaceholderText(/Alias/i)
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
+            const aliasInput = screen.getByLabelText(/Display name/i)
             const submitButton = screen.getByRole('button', {
                 name: 'Register',
             })
@@ -171,22 +171,22 @@ describe('Register Component', () => {
             renderRegister()
 
             //Find password toggle using alt text
-            const toggleButton = screen.getByAltText(/toggle password/i)
+            const toggleButton = screen.getByRole('button', { name: /toggle password/i })
             expect(toggleButton).toBeInTheDocument()
         }) 
         
         it('should initially show password as type "password"', () => {
             renderRegister()
 
-            const passwordInput = screen.getByPlaceholderText(/Password/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             expect(passwordInput).toHaveAttribute('type', 'password')
         })
 
         it('should toggle password visibility when clicking the eye icon', async () => {
             renderRegister()
 
-            const passwordInput = screen.getByPlaceholderText(/Password/i)
-            const toggleButton = screen.getByAltText(/toggle password/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
+            const toggleButton = screen.getByRole('button', { name: /toggle password/i })
             
             await userEvent.click(toggleButton)
             expect(passwordInput).toHaveAttribute('type','text')
@@ -199,9 +199,9 @@ describe('Register Component', () => {
         it('should toggle icon when clicking the password toggle button', async () => {
             renderRegister()
 
-            const toggleButton = screen.getByAltText(/toggle password/i)
+            const toggleButton = screen.getByRole('button', { name: /toggle password/i })
 
-            const initialIcon = toggleButton.getAttribute('src')
+            const initialIcon = toggleButton.querySelector('img').getAttribute('src')
             expect(initialIcon).toBe(eyeOff)
 
             await userEvent.click(toggleButton)
@@ -227,8 +227,8 @@ describe('Register Component', () => {
 
             renderRegister()
 
-            const usernameInput = screen.getByPlaceholderText(/Username/i)
-            const passwordInput = screen.getByPlaceholderText(/Password/i)
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', {
                 name: 'Register',
             })
@@ -265,8 +265,8 @@ describe('Register Component', () => {
 
             renderRegister()
 
-            const usernameInput = screen.getByPlaceholderText(/Username/i)
-            const passwordInput = screen.getByPlaceholderText(/Password/i)
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', {
                 name: 'Register',
             })
@@ -294,8 +294,8 @@ describe('Register Component', () => {
 
             renderRegister()
 
-            const usernameInput = screen.getByPlaceholderText(/Username/i)
-            const passwordInput = screen.getByPlaceholderText(/Password/i)
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', {
                 name: 'Register',
             })
@@ -317,8 +317,8 @@ describe('Register Component', () => {
 
             renderRegister()
 
-            const usernameInput = screen.getByPlaceholderText(/Username/i)
-            const passwordInput = screen.getByPlaceholderText(/Password/i)
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', {
                 name: 'Register',
             })
@@ -339,7 +339,7 @@ describe('Register Component', () => {
         it('should not submit if username is empty', async () => {
             renderRegister()
 
-            const passwordInput = screen.getByPlaceholderText(/Password/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', {
                 name: 'Register',
             })
@@ -354,7 +354,7 @@ describe('Register Component', () => {
         it('should not submit if password is empty', async () => {
             renderRegister()
 
-            const usernameInput = screen.getByPlaceholderText(/Username/i)
+            const usernameInput = screen.getByLabelText(/^Username$/i)
             const submitButton = screen.getByRole('button', {
                 name: 'Register',
             })
@@ -374,8 +374,8 @@ describe('Register Component', () => {
 
             renderRegister()
 
-            const usernameInput = screen.getByPlaceholderText(/Username/i)
-            const passwordInput = screen.getByPlaceholderText(/Password/i)
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', {
                 name: 'Register',
             })
@@ -420,8 +420,8 @@ describe('Register Component', () => {
 
             renderRegister()
 
-            const usernameInput = screen.getByPlaceholderText(/Username/i)
-            const passwordInput = screen.getByPlaceholderText(/Password/i)
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', {
                 name: 'Register',
             })

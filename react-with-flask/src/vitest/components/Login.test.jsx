@@ -52,8 +52,8 @@ describe('Login Component', () => {
             expect(
                 screen.getByRole('heading', { name: 'Login' })
             ).toBeInTheDocument()
-            expect(screen.getByPlaceholderText('Username')).toBeInTheDocument()
-            expect(screen.getByPlaceholderText('Password')).toBeInTheDocument()
+            expect(screen.getByLabelText(/^Username$/i)).toBeInTheDocument()
+            expect(screen.getByLabelText(/^Password$/i)).toBeInTheDocument()
             expect(
                 screen.getByRole('button', { name: 'Login' })
             ).toBeInTheDocument()
@@ -81,8 +81,8 @@ describe('Login Component', () => {
 
             renderLogin()
 
-            const usernameInput = screen.getByPlaceholderText('Username')
-            const passwordInput = screen.getByPlaceholderText('Password')
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', { name: 'Login' })
 
             await userEvent.type(usernameInput, 'testuser')
@@ -98,7 +98,7 @@ describe('Login Component', () => {
         it('should update username input value', async () => {
             renderLogin()
 
-            const usernameInput = screen.getByPlaceholderText('Username')
+            const usernameInput = screen.getByLabelText(/^Username$/i)
             await userEvent.type(usernameInput, 'testuser')
 
             expect(usernameInput).toHaveValue('testuser')
@@ -107,7 +107,7 @@ describe('Login Component', () => {
         it('should update password input value', async () => {
             renderLogin()
 
-            const passwordInput = screen.getByPlaceholderText('Password')
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             await userEvent.type(passwordInput, 'password123')
 
             expect(passwordInput).toHaveValue('password123')
@@ -131,8 +131,8 @@ describe('Login Component', () => {
 
             renderLogin()
 
-            const usernameInput = screen.getByPlaceholderText('Username')
-            const passwordInput = screen.getByPlaceholderText('Password')
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', { name: 'Login' })
 
             await userEvent.type(usernameInput, 'testuser')
@@ -159,22 +159,22 @@ describe('Login Component', () => {
             renderLogin()
 
             //Find password toggle using alt text
-            const toggleButton = screen.getByAltText(/toggle password/i)
+            const toggleButton = screen.getByRole('button', { name: /toggle password/i })
             expect(toggleButton).toBeInTheDocument()
         }) 
         
         it('should initially show password as type "password"', () => {
             renderLogin()
 
-            const passwordInput = screen.getByPlaceholderText(/Password/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             expect(passwordInput).toHaveAttribute('type', 'password')
         })
 
         it('should toggle password visibility when clicking the eye icon', async () => {
             renderLogin()
 
-            const passwordInput = screen.getByPlaceholderText(/Password/i)
-            const toggleButton = screen.getByAltText(/toggle password/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
+            const toggleButton = screen.getByRole('button', { name: /toggle password/i })
             
             await userEvent.click(toggleButton)
             expect(passwordInput).toHaveAttribute('type','text')
@@ -187,9 +187,9 @@ describe('Login Component', () => {
         it('should toggle icon when clicking the password toggle button', async () => {
             renderLogin()
 
-            const toggleButton = screen.getByAltText(/toggle password/i)
+            const toggleButton = screen.getByRole('button', { name: /toggle password/i })
 
-            const initialIcon = toggleButton.getAttribute('src')
+            const initialIcon = toggleButton.querySelector('img').getAttribute('src')
             expect(initialIcon).toBe(eyeOff)
 
             await userEvent.click(toggleButton)
@@ -222,8 +222,8 @@ describe('Login Component', () => {
 
             renderLogin()
 
-            const usernameInput = screen.getByPlaceholderText('Username')
-            const passwordInput = screen.getByPlaceholderText('Password')
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', { name: 'Login' })
 
             await userEvent.type(usernameInput, 'testuser')
@@ -251,8 +251,8 @@ describe('Login Component', () => {
 
             renderLogin()
 
-            const usernameInput = screen.getByPlaceholderText('Username')
-            const passwordInput = screen.getByPlaceholderText('Password')
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', { name: 'Login' })
 
             await userEvent.type(usernameInput, 'testuser')
@@ -279,8 +279,8 @@ describe('Login Component', () => {
 
             renderLogin()
 
-            const usernameInput = screen.getByPlaceholderText('Username')
-            const passwordInput = screen.getByPlaceholderText('Password')
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', { name: 'Login' })
 
             await userEvent.type(usernameInput, 'testuser')
@@ -297,8 +297,8 @@ describe('Login Component', () => {
 
             renderLogin()
 
-            const usernameInput = screen.getByPlaceholderText('Username')
-            const passwordInput = screen.getByPlaceholderText('Password')
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', { name: 'Login' })
 
             await userEvent.type(usernameInput, 'testuser')
@@ -317,7 +317,7 @@ describe('Login Component', () => {
         it('should not submit if username is empty', async () => {
             renderLogin()
 
-            const passwordInput = screen.getByPlaceholderText('Password')
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', { name: 'Login' })
 
             await userEvent.type(passwordInput, 'password123')
@@ -330,7 +330,7 @@ describe('Login Component', () => {
         it('should not submit if password is empty', async () => {
             renderLogin()
 
-            const usernameInput = screen.getByPlaceholderText('Username')
+            const usernameInput = screen.getByLabelText(/^Username$/i)
             const submitButton = screen.getByRole('button', { name: 'Login' })
 
             await userEvent.type(usernameInput, 'testuser')
@@ -370,8 +370,8 @@ describe('Login Component', () => {
 
             renderLogin()
 
-            const usernameInput = screen.getByPlaceholderText('Username')
-            const passwordInput = screen.getByPlaceholderText('Password')
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', { name: 'Login' })
 
             await userEvent.type(usernameInput, 'testuser')
@@ -411,7 +411,7 @@ describe('Login Component', () => {
         it('should handle empty string username', async () => {
             renderLogin()
 
-            const passwordInput = screen.getByPlaceholderText('Password')
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', { name: 'Login' })
 
             await userEvent.type(passwordInput, 'password123')
@@ -423,7 +423,7 @@ describe('Login Component', () => {
         it('should handle empty string password', async () => {
             renderLogin()
 
-            const usernameInput = screen.getByPlaceholderText('Username')
+            const usernameInput = screen.getByLabelText(/^Username$/i)
             const submitButton = screen.getByRole('button', { name: 'Login' })
 
             await userEvent.type(usernameInput, 'testuser')
@@ -435,8 +435,8 @@ describe('Login Component', () => {
         it('should handle whitespace-only username', async () => {
             renderLogin()
 
-            const usernameInput = screen.getByPlaceholderText('Username')
-            const passwordInput = screen.getByPlaceholderText('Password')
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', { name: 'Login' })
 
             await userEvent.type(usernameInput, '   ')
@@ -450,8 +450,8 @@ describe('Login Component', () => {
         it('should handle whitespace-only password', async () => {
             renderLogin()
 
-            const usernameInput = screen.getByPlaceholderText('Username')
-            const passwordInput = screen.getByPlaceholderText('Password')
+            const usernameInput = screen.getByLabelText(/^Username$/i)
+            const passwordInput = screen.getByLabelText(/^Password$/i)
             const submitButton = screen.getByRole('button', { name: 'Login' })
 
             await userEvent.type(usernameInput, 'testuser')
