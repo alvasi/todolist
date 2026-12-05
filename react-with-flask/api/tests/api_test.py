@@ -282,7 +282,9 @@ class TestUserLogin:
         assert data["user"]["alias"] == "Alva"
         assert data["user"]["colour"] == "#000000"
 
-        mock_cursor.execute.assert_called_once_with(self.SQL_QUERY, ("alva020201",))
+        # SELECT for auth; may also UPDATE password_hash when upgrading legacy plaintext
+        assert mock_cursor.execute.call_args_list[0][0][0] == self.SQL_QUERY
+        assert mock_cursor.execute.call_args_list[0][0][1] == ("alva020201",)
 
     def test_login_fails_with_username_not_found(self, client, mock_db_connection):
         """Test login fails when username doesn't exist"""

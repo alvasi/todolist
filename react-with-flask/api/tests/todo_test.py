@@ -121,8 +121,9 @@ class TestTodoTask:
         
         mock_cursor = self._setup_mock_cursor(mock_db_connection)
         
-        # Mock fetchone for INSERT RETURNING id
+        # Mock fetchone: membership check, then INSERT RETURNING id
         mock_cursor.fetchone.side_effect = [
+            (1,),          # team membership ok
             (task_id,),    # Task created
             None           # Collaborator inserted (if fetchone is called)
         ]
@@ -130,7 +131,6 @@ class TestTodoTask:
         response = client.post(
             "/todos",
             json=task_data,
-            headers={"Authorization": "Bearer fake-token"}
         )
         
         data = response.get_json()
@@ -152,6 +152,7 @@ class TestTodoTask:
         
         mock_cursor = self._setup_mock_cursor(mock_db_connection)
         mock_cursor.fetchone.side_effect = [
+            (1,),          # team membership ok
             (task_id,),    # Task created
             None           # Collaborator inserted (no return needed)
         ]
@@ -160,12 +161,12 @@ class TestTodoTask:
         
         assert response.status_code == 201
         
-        # Verify task was inserted
-        task_insert_call = mock_cursor.execute.call_args_list[0]
+        # Verify task was inserted (after membership SELECT)
+        task_insert_call = mock_cursor.execute.call_args_list[1]
         assert "INSERT INTO tasks" in task_insert_call[0][0]
         
         # Verify collaborator was added
-        collaborator_insert_call = mock_cursor.execute.call_args_list[1]
+        collaborator_insert_call = mock_cursor.execute.call_args_list[2]
         assert "INSERT INTO task_collaborators" in collaborator_insert_call[0][0]
         params = collaborator_insert_call[0][1]
         assert params[0] == task_id  # task_id

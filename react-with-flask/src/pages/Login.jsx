@@ -31,8 +31,7 @@ function Login() {
 
         try {
             const trimmedUsername = username.trim()
-            const trimmedPassword = password.trim()
-            if (!trimmedUsername || !trimmedPassword) {
+            if (!trimmedUsername || !password) {
                 setIsLoading(false)
                 return
             }
@@ -47,7 +46,7 @@ function Login() {
                 },
                 body: JSON.stringify({
                     username: trimmedUsername,
-                    password: trimmedPassword,
+                    password,
                 }),
             })
 
