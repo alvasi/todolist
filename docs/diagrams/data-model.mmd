@@ -1,0 +1,49 @@
+erDiagram
+  users ||--o| teams : "personal_team_id"
+  users ||--o{ teams : "created_by"
+  users ||--o{ team_members : "membership"
+  teams ||--o{ team_members : "has"
+  teams ||--o{ tasks : "owns"
+  users ||--o{ tasks : "created_by"
+  tasks ||--o{ task_collaborators : "shared"
+  users ||--o{ task_collaborators : "permission"
+
+  users {
+    uuid id PK
+    varchar username UK
+    varchar password_hash
+    varchar alias
+    uuid personal_team_id FK
+  }
+
+  teams {
+    uuid id PK
+    varchar team_name
+    boolean is_personal
+    uuid created_by_id FK
+  }
+
+  team_members {
+    uuid id PK
+    uuid team_id FK
+    uuid user_id FK
+    varchar team_role
+  }
+
+  tasks {
+    uuid id PK
+    varchar title
+    date due_date
+    varchar task_status
+    varchar task_priority
+    boolean is_private
+    uuid team_id FK
+    uuid created_by_id FK
+  }
+
+  task_collaborators {
+    uuid id PK
+    uuid task_id FK
+    uuid user_id FK
+    varchar permission
+  }

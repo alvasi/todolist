@@ -1,0 +1,23 @@
+flowchart LR
+  subgraph Register["On register"]
+    U[User] --> PT[Personal team<br/>is_personal=true]
+    PT --> TM[team_members<br/>role=owner]
+    U --> PTID[users.personal_team_id]
+    PT --> PTID
+  end
+
+  subgraph Create["On create task"]
+    Req[POST /api/todos] --> Opt{team_id provided?}
+    Opt -->|no| Default[Use personal_team_id]
+    Opt -->|yes| Member{Caller is team member?}
+    Member -->|no| F403[403]
+    Member -->|yes| UseTeam[Use given team_id]
+    Default --> Task[INSERT task + owner collaborator]
+    UseTeam --> Task
+  end
+
+  subgraph UI["UI today"]
+    Dash[Dashboard] --> Cards[Title-first cards]
+    Dash --> Pills[Filter pills · URL query]
+    Note[No team picker · no privacy chrome]
+  end
