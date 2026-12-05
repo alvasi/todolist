@@ -458,8 +458,8 @@ describe('Login Component', () => {
             await userEvent.type(passwordInput, '   ')
             await userEvent.click(submitButton)
 
-            // HTML5 validation will catch this since input is required
-            expect(mockFetch).not.toHaveBeenCalled()
+            // Passwords are not trimmed (spaces are significant); request is sent
+            expect(mockFetch).toHaveBeenCalled()
         })
     })
 })
