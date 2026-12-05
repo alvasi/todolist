@@ -56,7 +56,8 @@ function writeSearchParams(setSearchParams, filters, sort) {
 
 function Dashboard() {
   const { user, logout } = useAuth()
-  const { tasks, loading, error, fetchTasks } = useTasks()
+  const { tasks, loading, error, fetchTasks, nextOffset } = useTasks()
+  const pageSize = 20
   const [searchParams, setSearchParams] = useSearchParams()
   const [banner, setBanner] = useState(null)
 
@@ -107,7 +108,22 @@ function Dashboard() {
 
   const reloadTasks = async () => {
     try {
-      await fetchTasks(filters, sort)
+      await fetchTasks(filters, sort, { append: false, offset: 0, limit: pageSize })
+    } catch (err) {
+      if (String(err.message || '').includes('Authentication')) {
+        await handleUnauthorized()
+      }
+    }
+  }
+
+  const loadMore = async () => {
+    if (nextOffset == null) return
+    try {
+      await fetchTasks(filters, sort, {
+        append: true,
+        offset: nextOffset,
+        limit: pageSize,
+      })
     } catch (err) {
       if (String(err.message || '').includes('Authentication')) {
         await handleUnauthorized()
@@ -306,16 +322,25 @@ function Dashboard() {
             )}
           </div>
         ) : (
-          <div className="tasks-grid">
-            {tasks.map((task) => (
-              <TaskCard
-                key={task.id}
-                task={task}
-                onEdit={openEditModal}
-                onDelete={(id, title) => setShowDeleteConfirm({ id, title })}
-              />
-            ))}
-          </div>
+          <>
+            <div className="tasks-grid">
+              {tasks.map((task) => (
+                <TaskCard
+                  key={task.id}
+                  task={task}
+                  onEdit={openEditModal}
+                  onDelete={(id, title) => setShowDeleteConfirm({ id, title })}
+                />
+              ))}
+            </div>
+            {nextOffset != null ? (
+              <div className="load-more-row">
+                <button type="button" onClick={loadMore} disabled={loading}>
+                  {loading ? 'Loading…' : 'Load more'}
+                </button>
+              </div>
+            ) : null}
+          </>
         )}
       </div>
 

@@ -20,10 +20,12 @@ def create_app():
     secret = os.environ.get("SECRET_KEY")
     flask_env = os.environ.get("FLASK_ENV", "production")
     if not secret:
-        if flask_env == "development" or app.config.get("TESTING"):
+        if flask_env == "development":
             secret = "dev-secret-key-change-in-production"
         else:
-            secret = "dev-secret-key-change-in-production"
+            raise RuntimeError(
+                "SECRET_KEY must be set when FLASK_ENV is not development"
+            )
     app.config["SECRET_KEY"] = secret
     app.config["SESSION_COOKIE_SECURE"] = False
     app.config["SESSION_COOKIE_HTTPONLY"] = True

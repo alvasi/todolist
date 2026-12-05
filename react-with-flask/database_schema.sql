@@ -66,21 +66,21 @@ FOREIGN KEY (personal_team_id)
 REFERENCES teams(id) ON DELETE SET NULL;
 
 -- Create indexes for performance
--- CREATE INDEX idx_users_username ON users(username);
--- CREATE INDEX idx_users_personal_team ON users(personal_team_id);
--- CREATE INDEX idx_teams_is_personal ON teams(is_personal);
--- CREATE INDEX idx_teams_created_by ON teams(created_by_id);
--- CREATE INDEX idx_team_members_team_id ON team_members(team_id);
--- CREATE INDEX idx_team_members_user_id ON team_members(user_id);
--- CREATE INDEX idx_tasks_team_id ON tasks(team_id);
--- CREATE INDEX idx_tasks_created_by ON tasks(created_by_id);
--- CREATE INDEX idx_tasks_updated_by ON tasks(updated_by_id);
--- CREATE INDEX idx_tasks_status ON tasks(task_status);
--- CREATE INDEX idx_tasks_due_date ON tasks(due_date);
--- CREATE INDEX idx_tasks_updated_at ON tasks(updated_at);
--- CREATE INDEX idx_tasks_is_private ON tasks(is_private);
--- CREATE INDEX idx_task_collaborators_task_id ON task_collaborators(task_id);
--- CREATE INDEX idx_task_collaborators_user_id ON task_collaborators(user_id);
+CREATE INDEX idx_users_username ON users(username);
+CREATE INDEX idx_users_personal_team ON users(personal_team_id);
+CREATE INDEX idx_teams_is_personal ON teams(is_personal);
+CREATE INDEX idx_teams_created_by ON teams(created_by_id);
+CREATE INDEX idx_team_members_team_id ON team_members(team_id);
+CREATE INDEX idx_team_members_user_id ON team_members(user_id);
+CREATE INDEX idx_tasks_team_id ON tasks(team_id);
+CREATE INDEX idx_tasks_created_by ON tasks(created_by_id);
+CREATE INDEX idx_tasks_updated_by ON tasks(updated_by_id);
+CREATE INDEX idx_tasks_status ON tasks(task_status);
+CREATE INDEX idx_tasks_due_date ON tasks(due_date);
+CREATE INDEX idx_tasks_updated_at ON tasks(updated_at);
+CREATE INDEX idx_tasks_is_private ON tasks(is_private);
+CREATE INDEX idx_task_collaborators_task_id ON task_collaborators(task_id);
+CREATE INDEX idx_task_collaborators_user_id ON task_collaborators(user_id);
 
 -- Auto-update trigger for tasks
 CREATE OR REPLACE FUNCTION update_task_timestamp()

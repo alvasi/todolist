@@ -361,6 +361,22 @@ input[type="date"] {
   align-items: stretch;
 }
 
+.load-more-row {
+  display: flex;
+  justify-content: center;
+  margin: 1.5rem 0 2rem;
+}
+
+.load-more-row button {
+  background: var(--accent, #c8f542);
+  color: #111;
+  border: none;
+  border-radius: 999px;
+  padding: 0.75rem 1.5rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* Task Card - Two Column Layout */
 .task-card {
   background: var(--bg-card);

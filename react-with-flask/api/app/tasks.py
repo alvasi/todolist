@@ -25,13 +25,49 @@ def _get_tasks_impl():
     sort_by = request.args.get("sort_by", "created_at")
     sort_order = request.args.get("sort_order", "desc")
 
+    try:
+        limit = int(request.args.get("limit", 20))
+    except (TypeError, ValueError):
+        limit = 20
+    try:
+        offset = int(request.args.get("offset", 0))
+    except (TypeError, ValueError):
+        offset = 0
+    limit = max(1, min(limit, 100))
+    offset = max(0, offset)
+
     valid_sort_fields = ["created_at", "title", "task_status", "priority", "due_date"]
     if sort_by not in valid_sort_fields:
         sort_by = "created_at"
 
     sort_direction = "DESC" if sort_order.lower() == "desc" else "ASC"
 
-    query = """
+    base_from = """
+        FROM tasks t
+        INNER JOIN task_collaborators tc ON t.id = tc.task_id
+        LEFT JOIN teams tm ON t.team_id = tm.id
+        WHERE tc.user_id = %s
+    """
+    params = [user_id]
+
+    filters_sql = ""
+    if status:
+        filters_sql += " AND t.task_status = %s"
+        params.append(status)
+    if priority:
+        filters_sql += " AND t.task_priority = %s"
+        params.append(priority)
+    if team_id:
+        filters_sql += " AND t.team_id = %s"
+        params.append(team_id)
+    if due_date_from:
+        filters_sql += " AND t.due_date >= %s"
+        params.append(due_date_from)
+    if due_date_to:
+        filters_sql += " AND t.due_date <= %s"
+        params.append(due_date_to)
+
+    select_cols = """
         SELECT DISTINCT t.id, t.title, t.task_description, t.due_date,
             t.task_status, t.task_priority, t.is_private, t.created_by_id,
             t.updated_by_id, t.team_id, tm.team_name,t.created_at, t.updated_at, tc.permission,
@@ -42,44 +78,35 @@ def _get_tasks_impl():
                 WHEN 'urgent' THEN 4
                 ELSE 5
             END AS priority_order
-        FROM tasks t
-        INNER JOIN task_collaborators tc ON t.id = tc.task_id
-        LEFT JOIN teams tm ON t.team_id = tm.id
-        WHERE tc.user_id = %s
     """
-    params = [user_id]
-
-    if status:
-        query += " AND t.task_status = %s"
-        params.append(status)
-    if priority:
-        query += " AND t.task_priority = %s"
-        params.append(priority)
-    if team_id:
-        query += " AND t.team_id = %s"
-        params.append(team_id)
-    if due_date_from:
-        query += " AND t.due_date >= %s"
-        params.append(due_date_from)
-    if due_date_to:
-        query += " AND t.due_date <= %s"
-        params.append(due_date_to)
 
     if sort_by == "priority":
         order_direction = "ASC" if sort_order.lower() == "asc" else "DESC"
-        query += f"""
-            ORDER BY priority_order {order_direction}, t.created_at {sort_direction}
-        """
+        order_sql = f" ORDER BY priority_order {order_direction}, t.created_at {sort_direction}"
     elif sort_by == "due_date":
         nulls_position = "NULLS LAST" if sort_order.lower() == "asc" else "NULLS FIRST"
-        query += f" ORDER BY t.due_date {sort_direction} {nulls_position}"
+        order_sql = f" ORDER BY t.due_date {sort_direction} {nulls_position}"
     else:
-        query += f" ORDER BY t.{sort_by} {sort_direction}"
+        order_sql = f" ORDER BY t.{sort_by} {sort_direction}"
+
+    count_query = (
+        "SELECT COUNT(*) FROM (SELECT DISTINCT t.id "
+        + base_from
+        + filters_sql
+        + ") AS counted"
+    )
+    query = select_cols + base_from + filters_sql + order_sql + " LIMIT %s OFFSET %s"
+    page_params = list(params) + [limit, offset]
 
     try:
         with db_connection.cursor() as cursor:
-            cursor.execute(query, params)
+            cursor.execute(count_query, params)
+            total_row = cursor.fetchone()
+            total = int(total_row[0]) if total_row else 0
+
+            cursor.execute(query, page_params)
             tasks = cursor.fetchall()
+            next_offset = offset + limit if (offset + limit) < total else None
             return (
                 jsonify(
                     {
@@ -101,7 +128,11 @@ def _get_tasks_impl():
                                 "permission": task[13],
                             }
                             for task in tasks
-                        ]
+                        ],
+                        "total": total,
+                        "next_offset": next_offset,
+                        "limit": limit,
+                        "offset": offset,
                     }
                 ),
                 200,

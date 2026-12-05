@@ -5,8 +5,11 @@ export function useTasks() {
   const [tasks, setTasks] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [total, setTotal] = useState(0)
+  const [nextOffset, setNextOffset] = useState(null)
 
-  const fetchTasks = useCallback(async (filters = {}, sort = {}) => {
+  const fetchTasks = useCallback(async (filters = {}, sort = {}, options = {}) => {
+    const { append = false, offset = 0, limit = 20 } = options
     setLoading(true)
     setError(null)
     try {
@@ -17,8 +20,8 @@ export function useTasks() {
       if (filters.due_date_to) params.append('due_date_to', filters.due_date_to)
       params.append('sort_by', sort.sort_by || 'created_at')
       params.append('sort_order', sort.sort_order || 'desc')
-      if (filters.limit != null) params.append('limit', String(filters.limit))
-      if (filters.offset != null) params.append('offset', String(filters.offset))
+      params.append('limit', String(limit))
+      params.append('offset', String(offset))
 
       const qs = params.toString()
       const { response, data } = await apiJson(qs ? `/api/todos?${qs}` : '/api/todos')
@@ -28,7 +31,10 @@ export function useTasks() {
       if (!response.ok) {
         throw new Error(data?.message || 'Failed to fetch tasks')
       }
-      setTasks(data.tasks || [])
+      const page = data.tasks || []
+      setTasks((prev) => (append ? [...prev, ...page] : page))
+      setTotal(data.total ?? page.length)
+      setNextOffset(data.next_offset ?? null)
       return data
     } catch (err) {
       setError(err.message || 'Failed to load tasks')
@@ -38,5 +44,13 @@ export function useTasks() {
     }
   }, [])
 
-  return { tasks, setTasks, loading, error, fetchTasks }
+  return {
+    tasks,
+    setTasks,
+    loading,
+    error,
+    total,
+    nextOffset,
+    fetchTasks,
+  }
 }
