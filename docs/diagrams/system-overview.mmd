@@ -1,0 +1,29 @@
+flowchart TB
+  subgraph Client["Browser — Vite React :5173"]
+    AuthProvider["AuthProvider\n(/api/me bootstrap)"]
+    Pages["Pages\nLogin · Register · Dashboard"]
+    Hooks["Hooks\nuseTasks · api/client"]
+    AuthProvider --> Pages
+    Pages --> Hooks
+  end
+
+  subgraph API["Flask API :5001"]
+    Factory["create_app()\napi.py"]
+    AuthBP["auth blueprint\nregister · login · me · logout"]
+    TasksBP["tasks blueprint\nCRUD · filter · sort · page"]
+    TeamsBP["teams blueprint\nGET membership"]
+    DB["db.py\npsycopg pool · bcrypt"]
+    Factory --> AuthBP
+    Factory --> TasksBP
+    Factory --> TeamsBP
+    AuthBP --> DB
+    TasksBP --> DB
+    TeamsBP --> DB
+  end
+
+  subgraph Data["PostgreSQL :5431→5432"]
+    Schema["users · teams · team_members\ntasks · task_collaborators"]
+  end
+
+  Hooks -->|"cookie session\ncredentials: include"| Factory
+  DB --> Schema

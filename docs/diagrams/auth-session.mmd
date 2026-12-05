@@ -1,0 +1,35 @@
+sequenceDiagram
+  actor User
+  participant UI as React AuthProvider
+  participant API as Flask auth blueprint
+  participant DB as PostgreSQL
+
+  Note over UI: App load
+  UI->>API: GET /api/me (session cookie)
+  alt cookie valid
+    API-->>UI: 200 { user }
+    UI->>UI: setUser + cache display name
+  else missing / expired
+    API-->>UI: 401
+    UI->>UI: clear user → /login
+  end
+
+  User->>UI: Register
+  UI->>API: POST /api/register
+  API->>DB: INSERT user (bcrypt hash)
+  API->>DB: CREATE personal team + membership
+  API->>DB: SET users.personal_team_id
+  API-->>UI: 201 → redirect /login
+
+  User->>UI: Login
+  UI->>API: POST /api/login
+  API->>DB: verify bcrypt (upgrade legacy plaintext)
+  API->>API: session['user_id'] = …
+  API-->>UI: 200 { user } + Set-Cookie
+  UI->>UI: Navigate /dashboard
+
+  User->>UI: Logout
+  UI->>API: POST /api/logout
+  API->>API: session.clear()
+  API-->>UI: 200
+  UI->>UI: clear user → /login

@@ -12,6 +12,30 @@ Personal-first task manager built with React (Vite), Flask, and PostgreSQL. Prod
 - **Accessible dialogs** — shared Modal with Escape, focus trap, and `aria-modal`
 - **Docker Compose** — frontend :5173, API :5001, Postgres :5431→5432
 
+## Demo
+
+Walkthrough of the **revamped Listline-mobile UI** (login → dashboard with brand mark, lime CTAs, filter pills, bottom nav):
+
+[docs/media/demos/revamp-login-to-dashboard.webm](docs/media/demos/revamp-login-to-dashboard.webm)
+
+### Screenshots
+
+Login:
+
+![Login](docs/media/demos/revamp-01-login.png)
+
+Dashboard (mobile):
+
+![Dashboard mobile](docs/media/demos/revamp-02-dashboard.png)
+
+Filter pills — High active:
+
+![High filter pill](docs/media/demos/revamp-03-pill-high-active.png)
+
+Dashboard (desktop):
+
+![Dashboard desktop](docs/media/demos/revamp-02b-dashboard-desktop.png)
+
 ## Quick start (Docker)
 
 ```bash
@@ -57,15 +81,26 @@ npm run dev
 
 Vite proxies `/api` to `http://127.0.0.1:5001`.
 
-## Architecture
+## Application Architecture
+
+Post-revamp layout: decomposed Flask blueprints, `AuthProvider` + cookie session (`/api/me`), personal-first tasks (UI hides team chrome). Same layered diagram style as before; content updated.
+
+![Architecture Diagram](react-with-flask/src/assets/architecture.png)
 
 | Layer | Location |
 |-------|----------|
 | React app | `react-with-flask/src/` — `AuthProvider`, `api/client`, hooks, pages |
 | Flask API | `react-with-flask/api/app/` — blueprints `auth`, `tasks`, `teams` + `db` pool |
 | Schema | `react-with-flask/database_schema.sql` |
+| Diagram sources | [`docs/diagrams/`](docs/diagrams/) (PNG renderer + Mermaid sources) |
 
-Team create/invite remains out of scope; the schema still supports teams for a later multi-user pass.
+Team create/invite remains out of scope; the schema still supports teams for a later multi-user pass. Personal team is implicit — the UI does not surface team chrome.
+
+## Database Design
+
+![ERD](react-with-flask/src/assets/erd.png)
+
+Personal-first path uses `users.personal_team_id` → personal `teams` row. Schema remains extensible for multi-user later.
 
 ## API (summary)
 
@@ -92,17 +127,9 @@ cd react-with-flask/api && python3 -m pytest
 cd react-with-flask && npm test
 ```
 
-## Demo
-
-Recorded walkthrough (register → empty state → create/edit → filter Apply + URL → logout → unauthenticated redirect):
-
-- `/opt/cursor/artifacts/time-to-lock-in-e2e-demo.webm`
-- Project store: `media/demos/time-to-lock-in-e2e-demo.webm`
-
 ## Design notes
 
-- Visual system follows the approved Listline-mobile mockups (brand mark, lime CTAs, pill filters, bottom nav, title-first cards). See PR visual revamp for the layout pass.
-- Challenger review: `/cursor/stores/self/docs/plan-vs-implementation-challenger.md` (Project store).
+- Visual system follows the approved Listline-mobile mockups (brand mark, lime CTAs, pill filters, bottom nav, title-first cards).
 - Ops scratch notes: `react-with-flask/OPS_NOTES.md`.
 
 ## Out of scope (for now)

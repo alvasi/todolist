@@ -1,0 +1,39 @@
+flowchart TB
+  subgraph FE["react-with-flask/src"]
+    App["App.jsx\nRouter + ProtectedRoute"]
+    AP["auth/AuthProvider.jsx"]
+    Client["api/client.js"]
+    UT["hooks/useTasks.js"]
+    Login["pages/Login.jsx"]
+    Reg["pages/Register.jsx"]
+    Dash["pages/Dashboard.jsx"]
+    Comp["components/\nModal · TaskCard · FilterPills\nBottomNav · BrandMark · …"]
+    App --> AP
+    App --> Login
+    App --> Reg
+    App --> Dash
+    AP --> Client
+    Dash --> UT
+    UT --> Client
+    Dash --> Comp
+  end
+
+  subgraph BE["react-with-flask/api/app"]
+    Api["api.py — factory + CORS"]
+    Auth["auth.py"]
+    Sess["auth_session.py"]
+    Tasks["tasks.py"]
+    Teams["teams.py"]
+    Db["db.py — pool + password helpers"]
+    Api --> Auth
+    Api --> Tasks
+    Api --> Teams
+    Auth --> Sess
+    Auth --> Db
+    Tasks --> Sess
+    Tasks --> Db
+    Teams --> Sess
+    Teams --> Db
+  end
+
+  Client -->|"/api/* via Vite proxy"| Api
