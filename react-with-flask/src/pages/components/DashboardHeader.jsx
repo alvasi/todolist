@@ -1,28 +1,25 @@
 import React from 'react'
+import BrandMark from './BrandMark'
 
-function DashboardHeader({ user, onAddTask, onFilter, onSort, onLogout, onRefresh }) {
+function DashboardHeader({ user, onLogout, onMenu }) {
   return (
     <header className="dashboard-header">
-      <div className="header-left">
+      <div className="header-brand">
+        <BrandMark />
         <p className="app-wordmark">time to lock in</p>
-        <h1>Welcome, {user.alias || user.username}</h1>
       </div>
       <div className="header-right">
-        {onRefresh && (
-          <button type="button" onClick={onRefresh} className="btn-refresh">
-            Refresh
+        {user?.alias || user?.username ? (
+          <span className="header-user" title={user.username}>
+            {user.alias || user.username}
+          </span>
+        ) : null}
+        {onMenu ? (
+          <button type="button" className="header-icon-btn" onClick={onMenu} aria-label="Menu">
+            Menu
           </button>
-        )}
-        <button type="button" onClick={onAddTask} className="btn-add">
-          + Add task
-        </button>
-        <button type="button" onClick={onFilter} className="btn-filter">
-          Filter
-        </button>
-        <button type="button" onClick={onSort} className="btn-sort">
-          Sort
-        </button>
-        <button type="button" onClick={onLogout} className="btn-logout">
+        ) : null}
+        <button type="button" className="header-text-btn" onClick={onLogout}>
           Logout
         </button>
       </div>

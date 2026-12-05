@@ -7,10 +7,14 @@ import AddTaskModal from '../pages/components/AddTaskModal'
 import EditTaskModal from '../pages/components/EditTaskModal'
 import FilterModal from '../pages/components/FilterModal'
 import SortModal from '../pages/components/SortModal'
-import ActiveFilters from '../pages/components/ActiveFilters'
 import ActiveSort from '../pages/components/ActiveSort'
 import Banner from '../pages/components/Banner'
 import Modal from '../pages/components/Modal'
+import BottomNav from '../pages/components/BottomNav'
+import FilterPills, {
+  activePillFromFilters,
+  filtersFromPill,
+} from '../pages/components/FilterPills'
 import { useAuth } from '../auth/AuthProvider'
 import { useTasks } from '../hooks/useTasks'
 import { apiJson } from '../api/client'
@@ -264,141 +268,186 @@ function Dashboard() {
     setShowSortModal(true)
   }
 
+  const activePill = activePillFromFilters(filters)
+  const navActive =
+    activePill === 'today'
+      ? 'today'
+      : activePill === 'upcoming'
+        ? 'upcoming'
+        : showFilterModal
+          ? 'filters'
+          : 'tasks'
+
+  const applyPill = (pillId) => {
+    const next = filtersFromPill(pillId)
+    setDraftFilters(next)
+    commitFilters(next)
+  }
+
+  const onBottomNav = (id) => {
+    if (id === 'filters') {
+      openFilterModal()
+      return
+    }
+    if (id === 'today') {
+      applyPill('today')
+      return
+    }
+    if (id === 'upcoming') {
+      applyPill('upcoming')
+      return
+    }
+    applyPill('all')
+  }
+
   if (!user) {
-    return <div>Loading...</div>
+    return <div className="dashboard-loading">Loading...</div>
   }
 
   return (
-    <div className="dashboard-container">
-      <DashboardHeader
-        user={user}
-        onAddTask={() => setShowAddModal(true)}
-        onFilter={openFilterModal}
-        onSort={openSortModal}
-        onLogout={handleLogout}
-        onRefresh={reloadTasks}
-      />
+    <div className="dashboard-shell">
+      <div className="dashboard-container">
+        <DashboardHeader user={user} onLogout={handleLogout} onMenu={openSortModal} />
 
-      <Banner
-        message={banner?.message}
-        type={banner?.type}
-        onDismiss={() => setBanner(null)}
-      />
+        <Banner
+          message={banner?.message}
+          type={banner?.type}
+          onDismiss={() => setBanner(null)}
+        />
 
-      <ActiveFilters filters={filters} onClearFilters={clearFilters} />
-      <ActiveSort
-        sort={sort}
-        onClearSort={() =>
-          commitSort({ sort_by: 'created_at', sort_order: 'desc' })
-        }
-      />
+        <button
+          type="button"
+          className="btn-add-hero"
+          onClick={() => setShowAddModal(true)}
+        >
+          + Add task
+        </button>
 
-      <div className="tasks-container">
-        {loading ? (
-          <div className="loading">Loading tasks...</div>
-        ) : error ? (
-          <div className="error">
-            {error}{' '}
-            <button type="button" onClick={reloadTasks}>
-              Retry
-            </button>
-          </div>
-        ) : tasks.length === 0 ? (
-          <div className="no-tasks">
-            {hasActiveFilters ? (
-              <>
-                <p>No tasks match these filters.</p>
-                <button type="button" onClick={clearFilters}>
-                  Clear filters
-                </button>
-              </>
-            ) : (
-              <>
-                <p>Nothing here yet. Create your first task.</p>
-                <button type="button" onClick={() => setShowAddModal(true)}>
-                  Create task
-                </button>
-              </>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="tasks-grid">
-              {tasks.map((task) => (
-                <TaskCard
-                  key={task.id}
-                  task={task}
-                  onEdit={openEditModal}
-                  onDelete={(id, title) => setShowDeleteConfirm({ id, title })}
-                />
-              ))}
+        <div className="tasks-heading-row">
+          <h1 className="tasks-heading">My Tasks</h1>
+          <button type="button" className="linkish" onClick={reloadTasks}>
+            Refresh
+          </button>
+        </div>
+
+        <FilterPills activePill={activePill || 'all'} onSelect={applyPill} />
+
+        <ActiveSort
+          sort={sort}
+          onClearSort={() =>
+            commitSort({ sort_by: 'created_at', sort_order: 'desc' })
+          }
+        />
+
+        <div className="tasks-container">
+          {loading ? (
+            <div className="loading">Loading tasks...</div>
+          ) : error ? (
+            <div className="error">
+              {error}{' '}
+              <button type="button" onClick={reloadTasks}>
+                Retry
+              </button>
             </div>
-            {nextOffset != null ? (
-              <div className="load-more-row">
-                <button type="button" onClick={loadMore} disabled={loading}>
-                  {loading ? 'Loading…' : 'Load more'}
+          ) : tasks.length === 0 ? (
+            <div className="no-tasks">
+              {hasActiveFilters ? (
+                <>
+                  <p>No tasks match these filters.</p>
+                  <button type="button" onClick={clearFilters}>
+                    Clear filters
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>Nothing here yet. Create your first task.</p>
+                  <button type="button" onClick={() => setShowAddModal(true)}>
+                    Create task
+                  </button>
+                </>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="tasks-list">
+                {tasks.map((task) => (
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    onEdit={openEditModal}
+                    onDelete={(id, title) => setShowDeleteConfirm({ id, title })}
+                  />
+                ))}
+              </div>
+              {nextOffset != null ? (
+                <div className="load-more-row">
+                  <button type="button" onClick={loadMore} disabled={loading}>
+                    {loading ? 'Loading…' : 'Load more'}
+                  </button>
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
+
+        <AddTaskModal
+          show={showAddModal}
+          onClose={() => setShowAddModal(false)}
+          onSubmit={handleAddTask}
+          newTask={newTask}
+          setNewTask={setNewTask}
+        />
+
+        <EditTaskModal
+          show={showEditModal}
+          onClose={() => setShowEditModal(false)}
+          onSubmit={handleEditTask}
+          editFormData={editFormData}
+          setEditFormData={setEditFormData}
+        />
+
+        <FilterModal
+          show={showFilterModal}
+          onClose={() => setShowFilterModal(false)}
+          filters={filters}
+          setFilters={commitFilters}
+          draftFilters={draftFilters}
+          setDraftFilters={setDraftFilters}
+        />
+
+        <SortModal
+          show={showSortModal}
+          onClose={() => setShowSortModal(false)}
+          sort={draftSort}
+          setSort={setDraftSort}
+          onApply={() => {
+            commitSort({ ...draftSort })
+            setShowSortModal(false)
+          }}
+        />
+
+        <Modal
+          show={Boolean(showDeleteConfirm)}
+          onClose={() => setShowDeleteConfirm(null)}
+          title="Delete this task?"
+        >
+          {showDeleteConfirm ? (
+            <>
+              <p>Remove “{showDeleteConfirm.title}”?</p>
+              <div className="modal-buttons">
+                <button type="button" onClick={() => setShowDeleteConfirm(null)}>
+                  Cancel
+                </button>
+                <button type="button" onClick={confirmDeleteTask}>
+                  Delete
                 </button>
               </div>
-            ) : null}
-          </>
-        )}
+            </>
+          ) : null}
+        </Modal>
       </div>
 
-      <AddTaskModal
-        show={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        onSubmit={handleAddTask}
-        newTask={newTask}
-        setNewTask={setNewTask}
-      />
-
-      <EditTaskModal
-        show={showEditModal}
-        onClose={() => setShowEditModal(false)}
-        onSubmit={handleEditTask}
-        editFormData={editFormData}
-        setEditFormData={setEditFormData}
-      />
-
-      <FilterModal
-        show={showFilterModal}
-        onClose={() => setShowFilterModal(false)}
-        filters={filters}
-        setFilters={commitFilters}
-        draftFilters={draftFilters}
-        setDraftFilters={setDraftFilters}
-      />
-
-      <SortModal
-        show={showSortModal}
-        onClose={() => setShowSortModal(false)}
-        sort={draftSort}
-        setSort={setDraftSort}
-        onApply={() => {
-          commitSort({ ...draftSort })
-          setShowSortModal(false)
-        }}
-      />
-
-      <Modal
-        show={Boolean(showDeleteConfirm)}
-        onClose={() => setShowDeleteConfirm(null)}
-        title="Delete this task?"
-      >
-        {showDeleteConfirm ? (
-          <>
-            <p>Remove “{showDeleteConfirm.title}”?</p>
-            <div className="modal-buttons">
-              <button type="button" onClick={() => setShowDeleteConfirm(null)}>
-                Cancel
-              </button>
-              <button type="button" onClick={confirmDeleteTask}>
-                Delete
-              </button>
-            </div>
-          </>
-        ) : null}
-      </Modal>
+      <BottomNav active={navActive} onSelect={onBottomNav} />
     </div>
   )
 }

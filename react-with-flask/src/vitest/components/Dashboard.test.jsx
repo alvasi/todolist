@@ -65,11 +65,15 @@ describe('Dashboard', () => {
     })
   })
 
-  it('renders wordmark and tasks', async () => {
+  it('renders wordmark, My Tasks, pills, and tasks', async () => {
     renderDashboard()
     await waitFor(() => {
       expect(screen.getByText('time to lock in')).toBeInTheDocument()
     })
+    expect(screen.getByRole('heading', { name: /My Tasks/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^\+ Add task$/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^All$/i })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: /Primary/i })).toBeInTheDocument()
     await waitFor(() => {
       expect(screen.getByText('Sample task')).toBeInTheDocument()
     })

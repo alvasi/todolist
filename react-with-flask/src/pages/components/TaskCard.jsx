@@ -1,12 +1,23 @@
 import React from 'react'
 
+function formatDue(due) {
+  if (!due) return null
+  try {
+    const d = new Date(`${due}T00:00:00`)
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  } catch {
+    return due
+  }
+}
+
 function TaskCard({ task, onEdit, onDelete }) {
   const canEdit = task.permission === 'edit' || task.permission === 'owner'
-  const statusLabel = (task.task_status || '').replace(/_/g, ' ')
+  const dueLabel = formatDue(task.due_date)
+  const priority = task.task_priority || 'medium'
 
   return (
-    <div className="task-card">
-      <div className="task-card-main">
+    <article className="task-card">
+      <div className="task-card-row">
         <button
           type="button"
           className="task-card-open"
@@ -14,7 +25,15 @@ function TaskCard({ task, onEdit, onDelete }) {
           disabled={!canEdit}
         >
           <h3 className="task-title">{task.title}</h3>
-          <p className="task-description">{task.description || 'No description'}</p>
+          <p className="task-meta">
+            <span className={`task-meta-priority priority-${priority}`}>{priority}</span>
+            {dueLabel ? <span className="task-meta-due">Due {dueLabel}</span> : null}
+            {task.task_status && task.task_status !== 'not_started' ? (
+              <span className="task-meta-status">
+                {String(task.task_status).replace(/_/g, ' ')}
+              </span>
+            ) : null}
+          </p>
         </button>
         {task.permission === 'owner' && (
           <button
@@ -27,16 +46,7 @@ function TaskCard({ task, onEdit, onDelete }) {
           </button>
         )}
       </div>
-      <div className="task-card-meta-row">
-        <span className={`status-badge status-${task.task_status}`}>{statusLabel}</span>
-        <span className={`priority-badge priority-${task.task_priority}`}>
-          {task.task_priority}
-        </span>
-        <span className="metadata-value">
-          {task.due_date ? `Due ${task.due_date}` : 'No due date'}
-        </span>
-      </div>
-    </div>
+    </article>
   )
 }
 
