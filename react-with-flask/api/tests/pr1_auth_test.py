@@ -30,7 +30,7 @@ def _mock_db(mock_db_connection, fetchone=None, fetchone_side_effect=None, fetch
 
 
 class TestPasswordHashing:
-    @patch("app.api.get_db_connection")
+    @patch("app.db.get_db_connection")
     def test_register_stores_bcrypt_hash_not_plaintext(self, mock_db):
         client = _client()
         cursor = _mock_db(
@@ -56,7 +56,7 @@ class TestPasswordHashing:
         stored_bytes = stored.encode("utf-8") if isinstance(stored, str) else stored
         assert bcrypt.checkpw(b"secret123", stored_bytes)
 
-    @patch("app.api.get_db_connection")
+    @patch("app.db.get_db_connection")
     def test_login_rejects_wrong_password(self, mock_db):
         client = _client()
         hashed = bcrypt.hashpw(b"right-pass", bcrypt.gensalt()).decode("utf-8")
@@ -70,7 +70,7 @@ class TestPasswordHashing:
         )
         assert response.status_code == 401
 
-    @patch("app.api.get_db_connection")
+    @patch("app.db.get_db_connection")
     def test_login_upgrades_legacy_plaintext_password(self, mock_db):
         client = _client()
         cursor = _mock_db(
@@ -95,13 +95,13 @@ class TestPasswordHashing:
 
 
 class TestSessionEndpoints:
-    @patch("app.api.get_db_connection")
+    @patch("app.db.get_db_connection")
     def test_me_requires_auth(self, mock_db):
         client = _client()
         response = client.get("/api/me")
         assert response.status_code == 401
 
-    @patch("app.api.get_db_connection")
+    @patch("app.db.get_db_connection")
     def test_me_returns_current_user(self, mock_db):
         client = _client()
         hashed = bcrypt.hashpw(b"pw", bcrypt.gensalt()).decode("utf-8")
@@ -115,7 +115,7 @@ class TestSessionEndpoints:
         assert data["user"]["username"] == "alice"
         assert data["user"]["id"] == "u1"
 
-    @patch("app.api.get_db_connection")
+    @patch("app.db.get_db_connection")
     def test_logout_clears_session(self, mock_db):
         client = _client()
         hashed = bcrypt.hashpw(b"pw", bcrypt.gensalt()).decode("utf-8")
@@ -134,7 +134,7 @@ class TestTodosAuthAndValidation:
         response = client.get("/api/todos")
         assert response.status_code == 401
 
-    @patch("app.api.get_db_connection")
+    @patch("app.db.get_db_connection")
     def test_create_rejects_missing_title(self, mock_db):
         app = create_app()
         app.config["TESTING"] = True
@@ -153,7 +153,7 @@ class TestTodosAuthAndValidation:
         assert response.status_code == 400
         assert "title" in response.get_json()["message"].lower()
 
-    @patch("app.api.get_db_connection")
+    @patch("app.db.get_db_connection")
     def test_create_rejects_invalid_status(self, mock_db):
         client = _client()
         with client.session_transaction() as sess:
@@ -164,7 +164,7 @@ class TestTodosAuthAndValidation:
         )
         assert response.status_code == 400
 
-    @patch("app.api.get_db_connection")
+    @patch("app.db.get_db_connection")
     def test_create_rejects_non_member_team(self, mock_db):
         client = _client()
         with client.session_transaction() as sess:
@@ -182,7 +182,7 @@ class TestTodosAuthAndValidation:
         )
         assert response.status_code == 403
 
-    @patch("app.api.get_db_connection")
+    @patch("app.db.get_db_connection")
     def test_list_serializes_created_and_updated_at(self, mock_db):
         client = _client()
         with client.session_transaction() as sess:

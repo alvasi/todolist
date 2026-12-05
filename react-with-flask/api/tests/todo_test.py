@@ -20,7 +20,7 @@ def client():
 @pytest.fixture
 def mock_db_connection():
     """Fixture to mock database connection"""
-    with patch("app.api.get_db_connection") as mock_db:
+    with patch("app.db.get_db_connection") as mock_db:
         yield mock_db
 
 
@@ -77,11 +77,13 @@ class TestTodoTask:
         mock_conn.__enter__.return_value = mock_conn
         mock_conn.cursor.return_value.__enter__.return_value = mock_cursor
         
-        if fetchone_return is not None:
-            mock_cursor.fetchone.return_value = fetchone_return
+        # Default count(*) for paginated list queries
+        mock_cursor.fetchone.return_value = (
+            fetchone_return if fetchone_return is not None else (0,)
+        )
         if fetchall_return is not None:
             mock_cursor.fetchall.return_value = fetchall_return
-            
+
         return mock_cursor
 
     # def _get_mock_task_record(self, task_id="123e4567-e89b-12d3-a456-426614174000", 
@@ -185,9 +187,9 @@ class TestTodoTask:
         response = client.get("/todos")
         
         # We're testing the QUERY, not the data
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         # Verify the SQL structure
         assert "INNER JOIN task_collaborators" in query
@@ -209,9 +211,9 @@ class TestTodoTask:
         response = client.get("/todos?status=in_progress")
         
         # Verify the query includes the status filter
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         assert "AND t.task_status = %s" in query
         assert "in_progress" in params
@@ -230,9 +232,9 @@ class TestTodoTask:
         
         response = client.get("/todos?priority=high")
         
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         assert "AND t.task_priority = %s" in query
         assert "high" in params
@@ -248,9 +250,9 @@ class TestTodoTask:
         
         response = client.get(f"/todos?team_id={team_id}")
         
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         assert "AND t.team_id = %s" in query
         assert team_id in params
@@ -265,9 +267,9 @@ class TestTodoTask:
         
         response = client.get("/todos?due_date_from=2026-03-01")
         
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         assert "AND t.due_date >= %s" in query
         assert "2026-03-01" in params
@@ -282,9 +284,9 @@ class TestTodoTask:
         
         response = client.get("/todos?due_date_to=2026-06-01")
         
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         assert "AND t.due_date <= %s" in query
         assert "2026-06-01" in params
@@ -299,9 +301,9 @@ class TestTodoTask:
         
         response = client.get("/todos?due_date_from=2026-03-01&due_date_to=2026-09-01")
         
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         assert "AND t.due_date >= %s" in query
         assert "AND t.due_date <= %s" in query
@@ -318,9 +320,9 @@ class TestTodoTask:
         
         response = client.get("/todos?status=in_progress&priority=high&team_id=team-2&due_date_from=2026-03-01")
         
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         assert "AND t.task_status = %s" in query
         assert "AND t.task_priority = %s" in query
@@ -344,8 +346,8 @@ class TestTodoTask:
         response = client.get("/todos")
         
         # The real test: Verify the SQL query has the correct ORDER BY
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
         
         # Testing the SQL generation
         assert "ORDER BY t.created_at DESC" in query
@@ -361,9 +363,9 @@ class TestTodoTask:
         response = client.get("/todos?sort_by=title&sort_order=asc")
         
         # Verify the SQL query contains the correct ORDER BY clause
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         # Check that ORDER BY title ASC is in the query
         assert "ORDER BY t.title ASC" in query
@@ -372,8 +374,8 @@ class TestTodoTask:
         response = client.get("/todos?sort_by=title&sort_order=desc")
         
         # Verify the SQL query contains the correct ORDER BY clause
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         # Check that ORDER BY title DESC is in the query
         assert "ORDER BY t.title DESC" in query
@@ -391,9 +393,9 @@ class TestTodoTask:
         response = client.get("/todos?sort_by=task_status&sort_order=asc")
         
         # Verify the SQL query contains the correct ORDER BY clause
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         # Check that ORDER BY title ASC is in the query
         assert "ORDER BY t.task_status ASC" in query
@@ -402,8 +404,8 @@ class TestTodoTask:
         response = client.get("/todos?sort_by=task_status&sort_order=desc")
         
         # Verify the SQL query contains the correct ORDER BY clause
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         # Check that ORDER BY title DESC is in the query
         assert "ORDER BY t.task_status DESC" in query
@@ -419,9 +421,9 @@ class TestTodoTask:
         response = client.get("/todos?sort_by=priority&sort_order=asc")
         
         # Verify the SQL query contains the correct ORDER BY clause
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         # Check for priority custom ordering
         assert "CASE t.task_priority" in query
@@ -434,8 +436,8 @@ class TestTodoTask:
         response = client.get("/todos?sort_by=priority&sort_order=desc")
         
         # Verify the SQL query contains the correct ORDER BY clause
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         # Check that ORDER BY title DESC is in the query
         assert "CASE t.task_priority" in query
@@ -454,9 +456,9 @@ class TestTodoTask:
 
         response = client.get("/todos?sort_by=due_date&sort_order=asc")
         
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
-        params = mock_cursor.execute.call_args[0][1]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
+        params = mock_cursor.execute.call_args_list[-1][0][1]
         
         # Verify the query includes ORDER BY due_date ASC
         assert "ORDER BY t.due_date ASC" in query
@@ -471,8 +473,8 @@ class TestTodoTask:
 
         response = client.get("/todos?sort_by=due_date&sort_order=desc")
         
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
         
         # Verify the query includes ORDER BY due_date DESC
         assert "ORDER BY t.due_date DESC" in query
@@ -487,8 +489,8 @@ class TestTodoTask:
 
         response = client.get("/todos?sort_by=due_date&sort_order=asc")
         
-        mock_cursor.execute.assert_called_once()
-        query = mock_cursor.execute.call_args[0][0]
+        assert mock_cursor.execute.call_count >= 1
+        query = mock_cursor.execute.call_args_list[-1][0][0]
         
         # NULL values typically come last or first depending on database settings
         # You might want to add NULLS FIRST or NULLS LAST
@@ -605,7 +607,7 @@ class TestTodoTask:
         assert mock_cursor.execute.call_count == 1
         
         # Verify the call was the permission check
-        call = mock_cursor.execute.call_args[0][0]
+        call = mock_cursor.execute.call_args_list[-1][0][0]
         assert "SELECT permission FROM task_collaborators" in call
         
         # Verify DELETE was not called
@@ -639,7 +641,7 @@ class TestTodoTask:
         assert mock_cursor.execute.call_count == 1
         
         # Verify the call was the permission check
-        call = mock_cursor.execute.call_args[0][0]
+        call = mock_cursor.execute.call_args_list[-1][0][0]
         assert "SELECT permission FROM task_collaborators" in call
         
         # Verify DELETE was not called

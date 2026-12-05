@@ -6,24 +6,28 @@ from pathlib import Path
 from dotenv import load_dotenv
 import os
 
-env_path = Path("/Users/alvasi/Desktop/Projects/todolist/react-with-flask/.env")
-load_dotenv(dotenv_path=env_path)
+_env_file = Path(__file__).resolve().parents[1].parent / ".env"
+if _env_file.exists():
+    load_dotenv(dotenv_path=_env_file)
+else:
+    load_dotenv()
+
+
+@pytest.fixture(autouse=True)
+def require_database_url():
+    if not os.environ.get("DATABASE_URL"):
+        pytest.skip("DATABASE_URL not set — skipping live DB integration tests")
 
 
 class TestDatabaseConnection:
     """Test PostgreSQL database connection with psycopg3"""
 
     def test_connection_success(self):
-        # Get database URL from environment
-        db_url = os.environ.get(
-            "DATABASE_URL",
-        )
+        db_url = os.environ.get("DATABASE_URL")
 
         try:
-            # Attempt to connect
             conn = psycopg.connect(db_url)
 
-            # Test the connection
             with conn.cursor() as cursor:
                 cursor.execute("SELECT 1")
                 result = cursor.fetchone()
@@ -36,9 +40,7 @@ class TestDatabaseConnection:
 
     def test_tables_exist(self):
         """Test that all required tables exist"""
-        db_url = os.environ.get(
-            "DATABASE_URL",
-        )
+        db_url = os.environ.get("DATABASE_URL")
 
         conn = psycopg.connect(db_url)
         with conn.cursor() as cursor:
