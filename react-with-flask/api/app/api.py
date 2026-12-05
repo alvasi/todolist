@@ -249,6 +249,12 @@ def create_app():
                 team_id = create_personal_team(user_id)
                 if not team_id:
                     print("Warning: Failed to create personal team for user")
+                else:
+                    cursor.execute(
+                        "UPDATE users SET personal_team_id = %s WHERE id = %s",
+                        (team_id, user_id),
+                    )
+                    db_connection.commit()
 
                 return (
                     jsonify(
@@ -512,8 +518,6 @@ def create_app():
             return jsonify({"message": f"Invalid status: {task_status}"}), 400
         if task_priority not in VALID_PRIORITIES:
             return jsonify({"message": f"Invalid priority: {task_priority}"}), 400
-        if not team_id:
-            return jsonify({"message": "Team ID is required"}), 400
         
         user_id = get_current_user_id()
         created_by_id = user_id
@@ -526,6 +530,16 @@ def create_app():
         
         try:
             with db_connection.cursor() as cursor:
+                if not team_id:
+                    cursor.execute(
+                        "SELECT personal_team_id FROM users WHERE id = %s",
+                        (user_id,),
+                    )
+                    row = cursor.fetchone()
+                    if not row or not row[0]:
+                        return jsonify({"message": "No personal team found for user"}), 400
+                    team_id = row[0]
+
                 cursor.execute(
                     """
                     SELECT 1 FROM team_members

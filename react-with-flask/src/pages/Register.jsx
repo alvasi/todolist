@@ -78,10 +78,11 @@ function Register() {
 
     return (
         <div className="register-container">
+            <p className="app-wordmark">time to lock in</p>
             <h2>Register</h2>
             <form onSubmit={handleSubmit}>
                 <div className="form-group">
-                    <label htmlFor="username"></label>
+                    <label htmlFor="username">Username</label>
                     <input
                         type="text"
                         id="username"
@@ -89,12 +90,12 @@ function Register() {
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         required
-                        placeholder="Username *"
+                        autoComplete="username"
                     />
                 </div>
 
                 <div className="form-group register-password-group">
-                    <label htmlFor="password"></label>
+                    <label htmlFor="password">Password</label>
                     <div className="register-password-wrapper">
                         <input
                             type={type}
@@ -103,30 +104,29 @@ function Register() {
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             required
-                            placeholder="Password *"
+                            autoComplete="new-password"
                             style={{ paddingRight: '35px' }}
                         />
-                        <span 
-                            className="register-password-toggle" 
+                        <button
+                            type="button"
+                            className="register-password-toggle"
                             onClick={handleToggle}
+                            aria-label="Toggle password visibility"
                         >
-                            <img 
-                                src={icon} 
-                                alt={'toggle password'}
-                            />
-                        </span>
+                            <img src={icon} alt="" />
+                        </button>
                     </div>
                 </div>
 
                 <div className="form-group">
-                    <label htmlFor="alias"></label>
+                    <label htmlFor="alias">Display name</label>
                     <input
                         type="text"
                         id="alias"
                         name="alias"
                         value={alias}
                         onChange={(e) => setAlias(e.target.value)}
-                        placeholder="Alias (Display Name)"
+                        autoComplete="nickname"
                     />
                 </div>
 

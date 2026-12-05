@@ -70,10 +70,11 @@ function Login() {
 
     return (
         <div className="login-container">
+            <p className="app-wordmark">time to lock in</p>
             <h2>Login</h2>
             <form onSubmit={handleSubmit}>
                 <div className="form-group">
-                    <label htmlFor="username"></label>
+                    <label htmlFor="username">Username</label>
                     <input
                         id="username"
                         name="username"
@@ -81,11 +82,11 @@ function Login() {
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         required
-                        placeholder="Username"
+                        autoComplete="username"
                     />
                 </div>
                 <div className="form-group login-password-group">
-                    <label htmlFor="password"></label>
+                    <label htmlFor="password">Password</label>
                     <div className="login-password-wrapper">
                         <input
                             id="password"
@@ -94,14 +95,16 @@ function Login() {
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             required
-                            placeholder="Password"
+                            autoComplete="current-password"
                         />
-                        <span className="login-password-toggle" onClick={handleToggle}>
-                            <img 
-                                src={icon} 
-                                alt={'toggle password'}
-                            />
-                        </span>
+                        <button
+                            type="button"
+                            className="login-password-toggle"
+                            onClick={handleToggle}
+                            aria-label="Toggle password visibility"
+                        >
+                            <img src={icon} alt="" />
+                        </button>
                     </div>
                 </div>
                 <button type="submit" disabled={isLoading}>
