@@ -193,11 +193,11 @@ describe('Login Component', () => {
             expect(initialIcon).toBe(eyeOff)
 
             await userEvent.click(toggleButton)
-            const afterClickIcon = toggleButton.getAttribute('src')
+            const afterClickIcon = toggleButton.querySelector('img').getAttribute('src')
             expect(afterClickIcon).toBe(eye)
 
             await userEvent.click(toggleButton)
-            const finalIcon = toggleButton.getAttribute('src')
+            const finalIcon = toggleButton.querySelector('img').getAttribute('src')
             expect(finalIcon).toBe(eyeOff)
         })
     })
