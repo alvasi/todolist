@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import '../assets/Dashboard.css'
 import DashboardHeader from '../pages/components/DashboardHeader'
 import TaskCard from '../pages/components/TaskCard'
@@ -7,21 +7,69 @@ import AddTaskModal from '../pages/components/AddTaskModal'
 import EditTaskModal from '../pages/components/EditTaskModal'
 import FilterModal from '../pages/components/FilterModal'
 import SortModal from '../pages/components/SortModal'
-import ActiveFilters from '../pages/components/ActiveFilters'
 import ActiveSort from '../pages/components/ActiveSort'
+import Banner from '../pages/components/Banner'
+import Modal from '../pages/components/Modal'
+import BottomNav from '../pages/components/BottomNav'
+import FilterPills, {
+  activePillFromFilters,
+  filtersFromPill,
+} from '../pages/components/FilterPills'
+import { useAuth } from '../auth/AuthProvider'
+import { useTasks } from '../hooks/useTasks'
+import { apiJson } from '../api/client'
+
+const emptyFilters = {
+  status: '',
+  priority: '',
+  team_id: '',
+  due_date_from: '',
+  due_date_to: '',
+}
+
+function filtersFromSearch(searchParams) {
+  return {
+    ...emptyFilters,
+    status: searchParams.get('status') || '',
+    priority: searchParams.get('priority') || '',
+    due_date_from: searchParams.get('due_date_from') || '',
+    due_date_to: searchParams.get('due_date_to') || '',
+  }
+}
+
+function sortFromSearch(searchParams) {
+  return {
+    sort_by: searchParams.get('sort_by') || 'created_at',
+    sort_order: searchParams.get('sort_order') || 'desc',
+  }
+}
+
+function writeSearchParams(setSearchParams, filters, sort) {
+  const next = new URLSearchParams()
+  if (filters.status) next.set('status', filters.status)
+  if (filters.priority) next.set('priority', filters.priority)
+  if (filters.due_date_from) next.set('due_date_from', filters.due_date_from)
+  if (filters.due_date_to) next.set('due_date_to', filters.due_date_to)
+  const defaultSort = sort.sort_by === 'created_at' && sort.sort_order === 'desc'
+  if (!defaultSort) {
+    if (sort.sort_by) next.set('sort_by', sort.sort_by)
+    if (sort.sort_order) next.set('sort_order', sort.sort_order)
+  }
+  setSearchParams(next, { replace: true })
+}
 
 function Dashboard() {
-  const [user, setUser] = useState(null)
-  const [tasks, setTasks] = useState([])
-  const [teams, setTeams] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  
-  // Modal states
+  const { user, logout } = useAuth()
+  const { tasks, loading, error, fetchTasks, nextOffset } = useTasks()
+  const pageSize = 20
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [banner, setBanner] = useState(null)
+
   const [showAddModal, setShowAddModal] = useState(false)
   const [showFilterModal, setShowFilterModal] = useState(false)
   const [showSortModal, setShowSortModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(null)
   const [editingTask, setEditingTask] = useState(null)
   const [editFormData, setEditFormData] = useState({
     title: '',
@@ -29,249 +77,165 @@ function Dashboard() {
     due_date: '',
     task_status: '',
     task_priority: '',
-    is_private: false
   })
-  
-  // Form states
+
   const [newTask, setNewTask] = useState({
     title: '',
     task_description: '',
     due_date: '',
     task_status: 'not_started',
     task_priority: 'medium',
-    is_private: false,
-    team_id: ''
-  })
-  
-  // Filter states
-  const [filters, setFilters] = useState({
-    status: '',
-    priority: '',
-    team_id: '',
-    due_date_from: '',
-    due_date_to: ''
-  })
-  
-  // Sort states
-  const [sort, setSort] = useState({
-    sort_by: 'created_at',
-    sort_order: 'desc'
   })
 
-  const clearSort = () => {
-    setSort({
-      sort_by: 'created_at',
-      sort_order: 'desc'
-    })
-  }
-  
+  const [filters, setFilters] = useState(() => filtersFromSearch(searchParams))
+  const [draftFilters, setDraftFilters] = useState(() => filtersFromSearch(searchParams))
+  const [sort, setSort] = useState(() => sortFromSearch(searchParams))
+  const [draftSort, setDraftSort] = useState(() => sortFromSearch(searchParams))
+
   const navigate = useNavigate()
 
+  const hasActiveFilters = Boolean(
+    filters.status ||
+      filters.priority ||
+      filters.due_date_from ||
+      filters.due_date_to
+  )
+
+  const showMessage = (message, type = 'info') => {
+    setBanner({ message, type })
+  }
+
+  const handleUnauthorized = async () => {
+    await logout()
+    navigate('/login')
+  }
+
+  const reloadTasks = async () => {
+    try {
+      await fetchTasks(filters, sort, { append: false, offset: 0, limit: pageSize })
+    } catch (err) {
+      if (String(err.message || '').includes('Authentication')) {
+        await handleUnauthorized()
+      }
+    }
+  }
+
+  const loadMore = async () => {
+    if (nextOffset == null) return
+    try {
+      await fetchTasks(filters, sort, {
+        append: true,
+        offset: nextOffset,
+        limit: pageSize,
+      })
+    } catch (err) {
+      if (String(err.message || '').includes('Authentication')) {
+        await handleUnauthorized()
+      }
+    }
+  }
+
   useEffect(() => {
-    const userData = localStorage.getItem('user')
-    if (!userData) {
-      navigate('/login')
-      return
-    }
-    setUser(JSON.parse(userData))
-    fetchTeams()
-    fetchTasks()
-  }, [filters, sort])
+    if (!user) return
+    reloadTasks()
+  }, [user, filters, sort])
 
-  const fetchTeams = async () => {
-    try {
-      const response = await fetch('/api/teams', {
-        method: 'GET',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      })
-
-      if (response.status === 401) {
-        localStorage.removeItem('user')
-        navigate('/login')
-        return
-      }
-
-      const data = await response.json().catch(() => null)
-
-      if (response.ok && data) {
-        const teamsArr = Array.isArray(data.teams) ? data.teams : data.teams ? [data.teams] : []
-        setTeams(teamsArr)
-      } else {
-        setTeams([])
-      }
-    } catch (err) {
-      console.error('Error fetching teams:', err)
-    }
+  const commitFilters = (nextFilters) => {
+    setFilters(nextFilters)
+    writeSearchParams(setSearchParams, nextFilters, sort)
   }
 
-  const getTeamName = (teamId) => {
-    if (teamId === undefined || teamId === null) return null
-    const idStr = String(teamId)
-    const team = teams.find((t) => String(t.id) === idStr)
-    return team ? team.name : null
-  }
-
-  const fetchTasks = async () => {
-    setLoading(true)
-    setError(null)
-    
-    try {
-      const params = new URLSearchParams()
-      
-      if (filters.status) params.append('status', filters.status)
-      if (filters.priority) params.append('priority', filters.priority)
-      if (filters.team_id) params.append('team_id', filters.team_id)
-      if (filters.due_date_from) params.append('due_date_from', filters.due_date_from)
-      if (filters.due_date_to) params.append('due_date_to', filters.due_date_to)
-      
-      params.append('sort_by', sort.sort_by)
-      params.append('sort_order', sort.sort_order)
-      
-      const queryString = params.toString()
-      const url = queryString ? `/api/todos?${queryString}` : '/api/todos'
-      
-      const response = await fetch(url, {
-        method: 'GET',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-        }
-      })
-      
-      if (response.status === 401) {
-        localStorage.removeItem('user')
-        navigate('/login')
-        return
-      }
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch tasks')
-      }
-      
-      const data = await response.json()
-      setTasks(data.tasks || [])
-    } catch (err) {
-      console.error('Error fetching tasks:', err)
-      setError('Failed to load tasks. Please try again.')
-    } finally {
-      setLoading(false)
-    }
+  const commitSort = (nextSort) => {
+    setSort(nextSort)
+    writeSearchParams(setSearchParams, filters, nextSort)
   }
 
   const handleAddTask = async (e) => {
     e.preventDefault()
-    
     try {
-      const response = await fetch('/api/todos', {
+      const { response, data } = await apiJson('/api/todos', {
         method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(newTask)
+        body: JSON.stringify(newTask),
       })
-      
-      if (!response.ok) {
-        throw new Error('Failed to create task')
+      if (response.status === 401) {
+        await handleUnauthorized()
+        return
       }
-      
+      if (!response.ok) {
+        showMessage(data?.message || 'Failed to create task', 'error')
+        return
+      }
       setNewTask({
         title: '',
         task_description: '',
         due_date: '',
         task_status: 'not_started',
         task_priority: 'medium',
-        is_private: false,
-        team_id: ''
       })
       setShowAddModal(false)
-      fetchTasks()
+      showMessage('Task created', 'success')
+      reloadTasks()
     } catch (err) {
       console.error('Error creating task:', err)
-      alert('Failed to create task. Please try again.')
+      showMessage('Failed to create task. Please try again.', 'error')
     }
   }
 
   const handleEditTask = async (e) => {
     e.preventDefault()
-    
     try {
-      const response = await fetch(`/api/todos/${editingTask.id}`, {
+      const { response, data } = await apiJson(`/api/todos/${editingTask.id}`, {
         method: 'PATCH',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(editFormData)
+        body: JSON.stringify(editFormData),
       })
-      
-      const data = await response.json()
-      
-      if (!response.ok) {
-        if (response.status === 403) {
-          alert('You do not have permission to edit this task')
-        } else {
-          alert(data.message || 'Failed to update task')
-        }
+      if (response.status === 401) {
+        await handleUnauthorized()
         return
       }
-      
+      if (!response.ok) {
+        showMessage(data?.message || 'Failed to update task', 'error')
+        return
+      }
       setShowEditModal(false)
       setEditingTask(null)
-      setEditFormData({
-        title: '',
-        task_description: '',
-        due_date: '',
-        task_status: '',
-        task_priority: '',
-        is_private: false
-      })
-      fetchTasks()
+      showMessage('Task updated', 'success')
+      reloadTasks()
     } catch (err) {
       console.error('Error updating task:', err)
-      alert('Failed to update task. Please try again.')
+      showMessage('Failed to update task. Please try again.', 'error')
     }
   }
 
-  const handleDeleteTask = async (taskId, taskTitle) => {
-    if (!window.confirm(`Are you sure you want to delete "${taskTitle}"?`)) {
-      return
-    }
-    
+  const confirmDeleteTask = async () => {
+    if (!showDeleteConfirm) return
+    const { id } = showDeleteConfirm
     try {
-      const response = await fetch(`/api/todos/${taskId}`, {
+      const { response, data } = await apiJson(`/api/todos/${id}`, {
         method: 'DELETE',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-        }
       })
-      
-      const data = await response.json()
-      
-      if (!response.ok) {
-        if (response.status === 403) {
-          alert('Only task owners can delete tasks')
-        } else {
-          alert(data.message || 'Failed to delete task')
-        }
+      if (response.status === 401) {
+        await handleUnauthorized()
         return
       }
-      
-      fetchTasks()
+      if (!response.ok) {
+        showMessage(data?.message || 'Failed to delete task', 'error')
+        return
+      }
+      showMessage('Task deleted', 'success')
+      reloadTasks()
     } catch (err) {
       console.error('Error deleting task:', err)
-      alert('Failed to delete task. Please try again.')
+      showMessage('Failed to delete task. Please try again.', 'error')
+    } finally {
+      setShowDeleteConfirm(null)
     }
   }
 
   const openEditModal = (task) => {
     if (task.permission !== 'edit' && task.permission !== 'owner') {
-      alert('You do not have permission to edit this task')
+      showMessage('You do not have permission to edit this task', 'error')
       return
     }
-    
     setEditingTask(task)
     setEditFormData({
       title: task.title,
@@ -279,112 +243,211 @@ function Dashboard() {
       due_date: task.due_date || '',
       task_status: task.task_status,
       task_priority: task.task_priority,
-      is_private: task.is_private
     })
     setShowEditModal(true)
   }
 
   const handleLogout = async () => {
-    try {
-      await fetch('/api/logout', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      })
-    } catch (err) {
-      console.error('Logout error:', err)
-    } finally {
-      localStorage.removeItem('user')
-      navigate('/login')
-    }
+    await logout()
+    navigate('/login')
   }
 
   const clearFilters = () => {
-    setFilters({
-      status: '',
-      priority: '',
-      team_id: '',
-      due_date_from: '',
-      due_date_to: ''
-    })
+    const cleared = { ...emptyFilters }
+    setDraftFilters(cleared)
+    commitFilters(cleared)
+  }
+
+  const openFilterModal = () => {
+    setDraftFilters({ ...filters })
+    setShowFilterModal(true)
+  }
+
+  const openSortModal = () => {
+    setDraftSort({ ...sort })
+    setShowSortModal(true)
+  }
+
+  const activePill = activePillFromFilters(filters)
+  const navActive =
+    activePill === 'today'
+      ? 'today'
+      : activePill === 'upcoming'
+        ? 'upcoming'
+        : showFilterModal
+          ? 'filters'
+          : 'tasks'
+
+  const applyPill = (pillId) => {
+    const next = filtersFromPill(pillId)
+    setDraftFilters(next)
+    commitFilters(next)
+  }
+
+  const onBottomNav = (id) => {
+    if (id === 'filters') {
+      openFilterModal()
+      return
+    }
+    if (id === 'today') {
+      applyPill('today')
+      return
+    }
+    if (id === 'upcoming') {
+      applyPill('upcoming')
+      return
+    }
+    applyPill('all')
   }
 
   if (!user) {
-    return <div>Loading...</div>
+    return <div className="dashboard-loading">Loading...</div>
   }
 
   return (
-    <div className="dashboard-container">
-      <DashboardHeader
-        user={user}
-        onAddTask={() => setShowAddModal(true)}
-        onFilter={() => setShowFilterModal(true)}
-        onSort={() => setShowSortModal(true)}
-        onLogout={handleLogout}
-        onRefresh={fetchTasks}
-      />
+    <div className="dashboard-shell">
+      <div className="dashboard-container">
+        <DashboardHeader user={user} onLogout={handleLogout} onMenu={openSortModal} />
 
-      <ActiveFilters
-        filters={filters}
-        getTeamName={getTeamName}
-        onClearFilters={clearFilters}
-      />
+        <Banner
+          message={banner?.message}
+          type={banner?.type}
+          onDismiss={() => setBanner(null)}
+        />
 
-      <ActiveSort sort={sort} onClearSort={clearSort} />
+        <button
+          type="button"
+          className="btn-add-hero"
+          onClick={() => setShowAddModal(true)}
+        >
+          + Add task
+        </button>
 
-      <div className="tasks-container">
-        {loading ? (
-          <div className="loading">Loading tasks...</div>
-        ) : error ? (
-          <div className="error">{error}</div>
-        ) : tasks.length === 0 ? (
-          <div className="no-tasks">No tasks found. Create your first task!</div>
-        ) : (
-          <div className="tasks-grid">
-            {tasks.map(task => (
-              <TaskCard
-                key={task.id}
-                task={task}
-                getTeamName={getTeamName}
-                onEdit={openEditModal}
-                onDelete={handleDeleteTask}
-              />
-            ))}
-          </div>
-        )}
+        <div className="tasks-heading-row">
+          <h1 className="tasks-heading">My Tasks</h1>
+          <button type="button" className="linkish" onClick={reloadTasks}>
+            Refresh
+          </button>
+        </div>
+
+        <FilterPills activePill={activePill || 'all'} onSelect={applyPill} />
+
+        <ActiveSort
+          sort={sort}
+          onClearSort={() =>
+            commitSort({ sort_by: 'created_at', sort_order: 'desc' })
+          }
+        />
+
+        <div className="tasks-container">
+          {loading ? (
+            <div className="loading">Loading tasks...</div>
+          ) : error ? (
+            <div className="error">
+              {error}{' '}
+              <button type="button" onClick={reloadTasks}>
+                Retry
+              </button>
+            </div>
+          ) : tasks.length === 0 ? (
+            <div className="no-tasks">
+              {hasActiveFilters ? (
+                <>
+                  <p>No tasks match these filters.</p>
+                  <button type="button" onClick={clearFilters}>
+                    Clear filters
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>Nothing here yet. Create your first task.</p>
+                  <button type="button" onClick={() => setShowAddModal(true)}>
+                    Create task
+                  </button>
+                </>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="tasks-list">
+                {tasks.map((task) => (
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    onEdit={openEditModal}
+                    onDelete={(id, title) => setShowDeleteConfirm({ id, title })}
+                  />
+                ))}
+              </div>
+              {nextOffset != null ? (
+                <div className="load-more-row">
+                  <button type="button" onClick={loadMore} disabled={loading}>
+                    {loading ? 'Loading…' : 'Load more'}
+                  </button>
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
+
+        <AddTaskModal
+          show={showAddModal}
+          onClose={() => setShowAddModal(false)}
+          onSubmit={handleAddTask}
+          newTask={newTask}
+          setNewTask={setNewTask}
+        />
+
+        <EditTaskModal
+          show={showEditModal}
+          onClose={() => setShowEditModal(false)}
+          onSubmit={handleEditTask}
+          editFormData={editFormData}
+          setEditFormData={setEditFormData}
+        />
+
+        <FilterModal
+          show={showFilterModal}
+          onClose={() => setShowFilterModal(false)}
+          filters={filters}
+          setFilters={commitFilters}
+          draftFilters={draftFilters}
+          setDraftFilters={setDraftFilters}
+        />
+
+        <SortModal
+          show={showSortModal}
+          onClose={() => setShowSortModal(false)}
+          sort={draftSort}
+          setSort={setDraftSort}
+          onApply={() => {
+            commitSort({ ...draftSort })
+            setShowSortModal(false)
+          }}
+        />
+
+        <Modal
+          show={Boolean(showDeleteConfirm)}
+          onClose={() => setShowDeleteConfirm(null)}
+          title="Delete this task?"
+        >
+          {showDeleteConfirm ? (
+            <>
+              <p>Remove “{showDeleteConfirm.title}”?</p>
+              <div className="modal-buttons">
+                <button type="button" onClick={() => setShowDeleteConfirm(null)}>
+                  Cancel
+                </button>
+                <button type="button" onClick={confirmDeleteTask}>
+                  Delete
+                </button>
+              </div>
+            </>
+          ) : null}
+        </Modal>
       </div>
 
-      <AddTaskModal
-        show={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        onSubmit={handleAddTask}
-        newTask={newTask}
-        setNewTask={setNewTask}
-        teams={teams}
-      />
-
-      <EditTaskModal
-        show={showEditModal}
-        onClose={() => setShowEditModal(false)}
-        onSubmit={handleEditTask}
-        editFormData={editFormData}
-        setEditFormData={setEditFormData}
-      />
-
-      <FilterModal
-        show={showFilterModal}
-        onClose={() => setShowFilterModal(false)}
-        filters={filters}
-        setFilters={setFilters}
-        teams={teams}
-      />
-
-      <SortModal
-        show={showSortModal}
-        onClose={() => setShowSortModal(false)}
-        sort={sort}
-        setSort={setSort}
-      />
+      <BottomNav active={navActive} onSelect={onBottomNav} />
     </div>
   )
 }
